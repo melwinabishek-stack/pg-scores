@@ -125,18 +125,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:15px;marg
 .tile em{font-style:normal;font-weight:700;font-size:17px;letter-spacing:-.01em}
 .tile>b{grid-column:1/-1;font-size:64px;line-height:1;letter-spacing:-.05em;font-weight:800;font-variant-numeric:tabular-nums}
 .tile small{grid-column:1/-1;color:#fff;font-size:14px;font-weight:600}
-.turn{box-shadow:0 0 0 4px var(--bg),0 0 0 8px var(--ink)}
-.tile:active:not(:disabled):is(button){transform:scale(.985)}
-.step{grid-column:1/-1;display:grid;grid-template-columns:44px 1fr 44px;gap:6px;margin:12px 0 6px}
-.step button{border:0;border-radius:9px;background:rgb(255 255 255/.2);color:#fff;font-size:24px;font-weight:700;min-height:48px}
-.step input{border:0;text-align:center;font-size:26px;font-weight:800;color:#17263f;background:#fff;padding:4px}
-.log{display:flex;flex-wrap:wrap;gap:8px 6px;margin-top:16px}.log li{display:grid;justify-items:center;gap:1px}.log .k{width:26px;height:26px;border-radius:7px;font-size:14px}
-#big{position:fixed;inset:0;z-index:9;background:#17263f;color:#fff;padding:max(16px,3vh) max(16px,3vw);overflow:auto;--ink:#fff;--soft:#c3cfe4;--line:#52658a;--bg:#17263f}
-#big[hidden]{display:none}
-#big h2{font-size:clamp(24px,4vw,52px)}#big p{font-size:clamp(16px,1.6vw,22px)}
-#big .tiles{gap:14px;margin-top:2.4vh}#big .tile{color:#fff}@media(min-width:700px){#big .tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}#big .tile{min-height:min(52vh,480px);padding:22px}#big .tile>span{width:52px;height:52px;font-size:30px}}
-#big .tile>span{color:#17263f}#big .tile em{font-size:clamp(17px,2vw,30px)}#big .tile>b{font-size:clamp(64px,11vw,170px)}#big .tile small{font-size:clamp(14px,1.5vw,22px)}
-#big .log{max-height:20vh;overflow:auto}
+.tile .tm{grid-column:1/-1;width:100%;min-height:58px;margin:12px 0 8px;border:0;border-radius:10px;text-align:center;font-size:30px;font-weight:800;color:#17263f;background:#fff;padding:4px}.tile .tm::placeholder{color:#5b6b86;font-size:17px;font-weight:600}
+.pin{max-width:320px}.pin input{font-size:26px;letter-spacing:.35em;text-align:center;min-height:56px}
 
 .top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:0 56px}.top>:nth-child(2){grid-column:2;grid-row:1/3}.top>:nth-child(3){grid-column:1;margin-top:30px}.top .prizes{grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));margin-top:12px}.top .twelve{grid-template-columns:repeat(6,minmax(0,1fr));margin-top:12px;gap:8px 4px}.top+.line{margin-top:20px}
 .race{display:grid;gap:18px;align-content:start;padding-top:32px}.race li{display:grid;grid-template-columns:30px 1fr auto;gap:6px 12px;align-items:center}.race b{font-weight:700;font-size:18px}.race strong{font-size:28px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
@@ -206,7 +196,7 @@ select{min-height:46px;width:auto;max-width:100%;padding:8px 34px 8px 12px;font-
 @media print{
   @page{size:A4;margin:14mm 15mm}
   :root{color-scheme:light}html,body{background:#fff}
-  body>header,main,#big,#say{display:none!important}
+  body>header,main,#say{display:none!important}
   body:not(:has(#paper>*))>main{display:block!important}
   #paper{display:block;font-size:11.5px;line-height:1.4;color:#000;--ink:#000;--soft:#333;--line:#999;--pale:#eee;--act:#17263f;--bg:#fff}
   #paper *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
@@ -223,7 +213,6 @@ select{min-height:46px;width:auto;max-width:100%;padding:8px 34px 8px 12px;font-
 <body>
 <header><p><b>PG Academic Scores</b><span id="me"></span></p><p id="net" role="status"></p></header>
 <main><nav id="tabs" aria-label="Pages" hidden></nav><div id="page"></div></main>
-<div id="big" role="dialog" aria-label="Big screen scoreboard" hidden></div>
 <div id="paper"></div>
 <div id="say" role="status" aria-live="polite"></div>
 <noscript>This page needs JavaScript.</noscript>
@@ -269,7 +258,6 @@ const plusDays = (d, n) => { const [y, m, k] = d.split('-').map(Number); return 
 const isFriday = d => new Date(d + 'T00:00:00Z').getUTCDay() === 5;
 const talkTotal = items => items.reduce((s, x) => s + x, 0) * 5;                      // five items, 0 to 4, out of 100
 const talkScore = marks => mean((marks || []).map(m => talkTotal(m.items)));
-const turnScore = log => { const o = each(() => 0); [...log].forEach((t, i) => { if (o[t] != null) o[t] += t === TK[i % 4] ? 10 : 5; }); return o; };   // n = nobody answered
 
 function placePoints(scores, R) {                                                     // equal scores share the higher points; no score at all gives the third place
   return each(t => scores[t] == null ? R.places[2] : R.places[TK.filter(u => scores[u] != null && r1(scores[u]) > r1(scores[t])).length]);
@@ -282,7 +270,7 @@ const openTill = (t, R) => t.until || plusDays(t.date, R.markDays);
 const allMarked = (t, marks) => [t.chair, t.co].every(k => !k || (marks || []).some(x => x.by === k));
 const settled = (t, marks, today, R) => (marks || []).length > 0 && (openTill(t, R) < today || allMarked(t, marks));
 const isClass = s => !['holiday', 'off', 'exam'].includes(s.kind);
-const isPlay = s => ['turns', 'marks', 'form'].includes(s.kind);                      // a contest of the four teams: answers in turns, marks, or a quiz answered in a Google Form
+const isPlay = s => ['marks', 'form'].includes(s.kind);                               // a contest of the four teams: marks typed at the end, or a quiz answered in a Google Form
 const lessons = list => list.filter(s => isClass(s) && s.kind !== 'visit');
 
 /* The MCQ test on a talk ("T5") or on a class without a talk ("2027-01-05m"), and the theory exam ("2027-01-29x"). The weekly quiz is answered in the class itself, every other test in the ten minutes before the next class.
@@ -752,6 +740,15 @@ const vNames = () => `<h1>Please choose your name</h1><p class="lead">Only once.
   <div class="tools"><div class="pickers"><input id="qn" type="search" placeholder="Find your name" aria-label="Find your name" value="${esc(S.qn)}" autocomplete="off"></div></div><div id="nrow">${vNameRows()}</div>`;
 const vNameRows = () => { const l = found(U.names, S.qn); return l.length ? `<ul class="choose">${l.map(p => `<li>${btn(esc(p.name), 'iam', { id: p.id })}</li>`).join('')}</ul>` : '<p class="lead">This name is not in the list. Please ask the faculty in-charge to add it.</p>'; };
 
+/* The four digits that go with the name, so that nobody who has only the link can mark in another name. */
+function vPin() {
+  const m = U.me, box = (id, label) => `<label class="field">${label}<input id="${id}" type="password" inputmode="numeric" maxlength="4" autocomplete="off" value="${esc(S[id])}"></label>`;
+  return `<h1>${m.has ? 'Please enter your PIN' : 'Please choose a PIN'}</h1><p class="as">You are <b>${esc(m.name)}</b>. ${btn('Not you?', 'notMe', {}, 'plain')}</p>
+  <p class="lead">${m.has ? 'The four digits that you have chosen. This phone then remembers them.' : 'Four digits that only you know, so that nobody else can give marks in your name. This phone then remembers them.'}</p>
+  <div class="pin">${box('pin1', m.has ? 'PIN' : 'New PIN')}${m.has ? '' : box('pin2', 'The same PIN again')}</div><div class="acts">${btn(m.has ? 'Open' : 'Save my PIN', 'pin', {}, 'main').replace('<button', '<button id="pinb"')}</div>
+  ${m.has ? '<p class="note">If you have forgotten it, the faculty in-charge can reset it.</p>' : ''}`;
+}
+
 /* ---------- marking a talk ---------- */
 const talkOf = id => talks().find(t => t.id === id);
 const asked = t => t.chair === U.me.id || t.co === U.me.id;
@@ -885,14 +882,13 @@ function vYear(B, mids) {
 }
 /* The scoreboard while a contest is running */
 function vLive(L) {
-  const sc = L.score || {}, n = (L.log || '').length, turn = TK[n % 4], max = Math.max(0, ...TK.map(t => sc[t] || 0));
-  return `<section class="live"><div class="ph"><h2>${esc(L.format)}: ${esc(L.title)}</h2><p>${L.state === 'closed' ? 'Final score' : L.how === 'turns' ? `Question ${n + 1}: ${house(turn)}'s turn` : 'Marks so far'}</p></div>
-  <div class="tiles">${TK.map(t => `<div class="tile t${t}${L.state !== 'closed' && L.how === 'turns' && t === turn ? ' turn' : ''}"><span>${t}</span><em>${TEAMS[t].name}</em><b>${sc[t] == null ? '' : sc[t]}</b><small>${L.points && L.state === 'closed' ? `${L.points[t]} points for the table` : sc[t] != null && sc[t] === max && max > 0 ? 'Leading' : '&nbsp;'}</small></div>`).join('')}</div></section>`;
+  const sc = L.score || {}, max = Math.max(0, ...TK.map(t => sc[t] || 0));
+  return `<section class="live"><div class="ph"><h2>${esc(L.format)}: ${esc(L.title)}</h2><p>${L.state === 'closed' ? 'Final score' : 'Marks so far'}</p></div>
+  <div class="tiles">${TK.map(t => `<div class="tile t${t}"><span>${t}</span><em>${TEAMS[t].name}</em><b>${sc[t] == null ? '' : sc[t]}</b><small>${L.points && L.state === 'closed' ? `${L.points[t]} points for the table` : sc[t] != null && sc[t] === max && max > 0 ? 'Leading' : '&nbsp;'}</small></div>`).join('')}</div></section>`;
 }
 
 /* ---------- the class of a day: PG in-charge, or the faculty in-charge ---------- */
 const DAYS = {};
-const NEED = { turns: 'Enter the answers of the quiz first.', marks: 'Enter the marks of all four teams first.' };
 const ready = d => !isPlay(d) || d.how === 'form' || !!(d.score && TK.every(t => d.score[t] != null));
 const everyone = () => kept('everyone', () => Object.values(pgsById()).sort((a, b) => a.name.localeCompare(b.name)));
 const roll = d => { const all = everyone(), is = c => all.filter(p => d.st[p.id] === c), out = is('A'), leave = is('L'), off = is('.'), exp = all.length - leave.length - off.length; return { out, leave, off, exp, here: exp - out.length }; };
@@ -916,7 +912,7 @@ function vClass() {
   return `${top}<h1>${esc(classTitle(d))}</h1>${lead}
   ${d.shut && !closed ? `<p class="warn">${esc(d.shut)}</p>` : ''}
   <div class="class ${isPlay(d) ? 'two' : ''}">
-  ${isPlay(d) ? `<section class="play">${{ turns: vTurns, marks: vTeamMarks, form: vFormMarks }[d.how](d, lock)}</section>` : ''}
+  ${isPlay(d) ? `<section class="play">${(d.how === 'form' ? vFormMarks : vTeamMarks)(d, lock)}</section>` : ''}
   <div class="jobs">${vRoll(d, lock)}${isHead() ? vWaiting(d) : ''}<section class="end" id="end">${vEnd(d)}</section></div></div>`;
 }
 /* The signed sheet stays as it is. Here only the names that are missing on it are tapped. */
@@ -936,7 +932,7 @@ function vEnd(d) {
   if (closed) return `<h2>The day is closed</h2><p>${d.by ? `Last entry: ${esc(d.by)}, ${when(d.at)}.` : ''}</p>${share('Message for the PG group', dayText(d), 'wa')}${share(`Absentee list${isHead() ? '' : ' for the faculty in-charge'}`, absentText(d), 'wb')}${isHead() ? `<div class="acts">${sure('Open the day again', 'openDay', {}, 'Open it for corrections?')}</div>` : ''}`;
   if (d.shut) return `<h2>Not closed</h2><p>${esc(d.shut)}</p>`;
   if (S.closing === d.id && ready(d)) return `<h2>Close ${shortDay(d.date)}?</h2><p>${r.here} of ${r.exp} present.${r.out.length ? ` Absent: ${names(r.out)}.` : ' Nobody is marked absent.'}${d.score && isPlay(d) ? ` ${order(d.score).map(t => `${TEAMS[t].name} ${d.score[t]}`).join(', ')}.` : ''}${isHead() ? '' : ' After closing, only the faculty in-charge can correct it.'}</p><div class="acts">${btn('Yes, close the day', 'close', { ok: 1 }, 'main')}${btn('Not yet', 'close0', {}, 'line')}</div>`;
-  return `<h2>Finish</h2><p>${ready(d) ? 'Close the day when the absentees are tapped' + (isPlay(d) && d.how !== 'form' ? ' and the team marks are in.' : '.') : NEED[d.how]}</p><div class="acts">${btn('Close the day', 'close', {}, 'main', !ready(d))}</div>`;
+  return `<h2>Finish</h2><p>${ready(d) ? 'Close the day when the absentees are tapped' + (isPlay(d) && d.how !== 'form' ? ' and the team marks are in.' : '.') : 'Type the marks of all four teams first.'}</p><div class="acts">${btn('Close the day', 'close', {}, 'main', !ready(d))}</div>`;
 }
 const wa = (t, cls = 'main', sent = '') => `<a class="${cls}" target="_blank" rel="noopener"${sent ? ` data-sent="${sent}"` : ''} href="https://wa.me/?text=${encodeURIComponent(t)}">Send in WhatsApp</a>`;
 function dayText(d) {
@@ -947,25 +943,18 @@ function absentText(d) {
   const r = roll(d), rows = (h, a) => a.length ? `\n\n${h}:\n${a.map((p, i) => `${i + 1}. ${p.name}${p.year ? ` (${yearOf(p.year).toLowerCase()})` : ''}`).join('\n')}` : '';
   return `*Attendance, ${longDay(d.date)}*\n${classTitle(d)}\nPresent: ${r.here} of ${r.exp}${r.out.length ? rows('Absent', r.out) : '\n\nNobody was absent.'}${rows('On leave or duty', r.leave)}`;
 }
-const otherWays = (d, now) => { const w = [['form', 'The quiz was held on a Google Form'], ['turns', 'Tap the answers instead'], ['marks', 'Type the marks instead']].filter(([k]) => k !== now && (k !== 'form' || d.kind === 'form')); return `<div class="acts">${w.map(([v, l]) => btn(l, 'how', { v }, 'plain')).join('')}</div>`; };
-function vTurns(d, lock, big) {
-  const n = d.log.length, turn = TK[n % 4], sc = d.score || { A: 0, B: 0, C: 0, D: 0 }, pts = d.score ? placePoints(d.score, U.R) : null;
-  return `<div class="ph"><h2>${lock ? 'Final score' : `Question ${n + 1}: ${house(turn)}'s turn`}</h2>${lock && !big ? '' : btn(big ? 'Close' : 'Big screen', 'big', { on: big ? '' : 1 }, 'line')}</div>
-  ${lock ? '' : '<p>Tap the team that answered correctly.</p>'}
-  <div class="tiles">${TK.map(t => `<button type="button" class="tile t${t}${!lock && t === turn ? ' turn' : ''}" id="t${t}${big ? 'b' : ''}" data-do="answer" data-t="${t}"${lock ? ' disabled' : ''}><span>${t}</span><em>${TEAMS[t].name}</em><b>${sc[t]}</b><small>${lock ? (pts ? count(pts[t], 'point') : '&nbsp;') : t === turn ? 'Own question: 10' : 'Passed on: 5'}</small></button>`).join('')}</div>
-  ${lock ? '' : `<div class="acts">${btn('Nobody answered', 'answer', { t: 'n' }, 'line')}${btn('Undo', 'undo', {}, 'line', !n)}</div>${n || big ? '' : otherWays(d, 'turns')}`}
-  ${n ? `<ol class="log" aria-label="Answers so far">${[...d.log].map((t, i) => `<li>${t === 'n' ? '<span class="k kn">-</span>' : chip(t)}<small>${t === 'n' ? 0 : t === TK[i % 4] ? 10 : 5}</small></li>`).join('')}</ol>` : ''}`;
-}
+const otherWay = d => d.kind === 'form' ? `<div class="acts">${btn(d.how === 'form' ? 'Type the marks instead' : 'The quiz was held on a Google Form', 'how', { v: d.how === 'form' ? 'marks' : 'form' }, 'plain')}</div>` : '';
+/* Every activity has its own scoring, so only the final marks of the teams are typed. */
 function vTeamMarks(d, lock) {
-  const sc = d.score || {}, all = TK.every(t => sc[t] != null), pts = all ? placePoints(sc, U.R) : null, none = TK.every(t => sc[t] == null);
-  return `<div class="ph"><h2>${lock ? 'Final marks' : 'Marks of each team'}</h2></div>${lock ? '' : '<p>Any scale works. The team with the highest marks comes first.</p>'}
-  <div class="tiles">${TK.map(t => `<div class="tile t${t}"><span>${t}</span><em>${TEAMS[t].name}</em>${lock ? `<b>${sc[t] == null ? '' : sc[t]}</b>` : `<div class="step"><button type="button" data-do="bump" data-t="${t}" data-n="-1" aria-label="One less for ${TEAMS[t].name}">−</button><input id="m${t}" data-t="${t}" inputmode="decimal" maxlength="6" aria-label="Marks for ${house(t)}" value="${sc[t] == null ? '' : sc[t]}"><button type="button" data-do="bump" data-t="${t}" data-n="1" aria-label="One more for ${TEAMS[t].name}">+</button></div>`}<small id="p${t}">${pts ? count(pts[t], 'point') : '&nbsp;'}</small></div>`).join('')}</div>
-  ${lock || !none ? '' : otherWays(d, 'marks')}`;
+  const sc = d.score || {}, all = TK.every(t => sc[t] != null), pts = all ? placePoints(sc, U.R) : null, none = TK.every(t => sc[t] == null), P = U.R.places;
+  return `<div class="ph"><h2>Final marks of each team</h2></div>${lock ? '' : `<p>Type the marks as they were given. Any scoring system works. The highest gets ${count(P[0], 'point')} for the team table, then ${P[1]}, ${P[2]} and ${P[3]}.</p>`}
+  <div class="tiles">${TK.map(t => `<div class="tile t${t}"><span>${t}</span><em>${TEAMS[t].name}</em>${lock ? `<b>${sc[t] == null ? '' : sc[t]}</b>` : `<input class="tm" id="m${t}" data-t="${t}" inputmode="decimal" enterkeyhint="next" maxlength="6" placeholder="Marks" autocomplete="off" aria-label="Final marks of ${house(t)}" value="${sc[t] == null ? '' : sc[t]}">`}<small id="p${t}">${pts ? count(pts[t], 'point') : '&nbsp;'}</small></div>`).join('')}</div>
+  ${lock || !none ? '' : otherWay(d)}`;
 }
 function vFormMarks(d, lock) {                                                                             // the weekly quiz on a Google Form: nothing to enter
   const sc = d.score, pts = sc && TK.every(t => sc[t] != null) ? placePoints(sc, U.R) : null;
   return `<div class="ph"><h2>${sc ? 'Average of each team' : 'Marks of each team'}</h2></div><p>${sc ? 'From the results of the quiz.' : 'These come from the results of the Google Form. There is nothing to enter here.'}</p>
-  ${sc ? `<div class="tiles">${TK.map(t => `<div class="tile t${t}"><span>${t}</span><em>${TEAMS[t].name}</em><b>${sc[t] == null ? '' : `${Math.round(sc[t])}%`}</b><small>${pts ? count(pts[t], 'point') : '&nbsp;'}</small></div>`).join('')}</div>` : ''}${lock || sc ? '' : otherWays(d, 'form')}`;
+  ${sc ? `<div class="tiles">${TK.map(t => `<div class="tile t${t}"><span>${t}</span><em>${TEAMS[t].name}</em><b>${sc[t] == null ? '' : `${Math.round(sc[t])}%`}</b><small>${pts ? count(pts[t], 'point') : '&nbsp;'}</small></div>`).join('')}</div>` : ''}${lock || sc ? '' : otherWay(d)}`;
 }
 
 /* ---------- a PG's own page ---------- */
@@ -1132,8 +1121,8 @@ function vEditTalk(t) {
 /* ---------- people and their links ---------- */
 let WHO = null, LOG = null;
 const ROLES = { head: 'Faculty in-charge', prof: 'Professor', sr: 'SR' };
-const inviteAll = l => `Good day. This page is for marking the PG talks. Please choose your name the first time; after that, each talk takes five taps. All professors and SRs can mark.\n${l}\nPlease do not send this link to the PGs.`;
-const inviteStaff = p => `Good day, ${p.name}. This is your private link to the PG academic scores. It opens the talks that wait for your marks${p.role === 'sr' ? '' : ' and the records of the PGs'}.\n${p.link}\nPlease do not forward it.`;
+const inviteAll = l => `Good day. This page is for marking the PG talks. The first time, please choose your name and a four-digit PIN. After that, each talk takes five taps. All professors and SRs can mark.\n${l}\nPlease do not send this link to the PGs.`;
+const inviteStaff = p => `Good day, ${p.name}. This is your private link to the PG academic scores. ${p.role === 'head' ? 'You are one of the faculty in-charge, so it opens everything: the classes, all marks, the MCQ results and the links' : `It opens the talks that wait for your marks${p.role === 'sr' ? '' : ' and the records of the PGs'}`}.\n${p.link}\nPlease do not forward it.`;
 const invitePg = p => `Dear ${p.name}, this is your private link to the PG academic scores: your own record and the class board.\n${p.link}\nPlease do not forward it.`;
 const inviteBoard = l => `PG academic scores, class board: ${l}`;
 function vPeople() {
@@ -1148,7 +1137,7 @@ const noPeople = () => !WHO ? loading : `<p class="warn">${esc(WHO.error)}</p>${
 function vStaff() {
   if (!WHO || WHO.error) return noPeople();
   const all = WHO.all, n = WHO.staff.filter(p => p.on).length;
-  return `${notReady()}<section class="box first"><h2>One link for all professors and SRs</h2><p>Send it once to their WhatsApp group. Each one chooses their name the first time and can then mark every talk. The PG records and the marks of others stay closed.</p>${all ? `<div class="acts">${btn('Copy the message', 'copy', { text: inviteAll(all) }, 'main')}${wa(inviteAll(all), 'line')}${sure('New link', 'newLink', { id: 'all staff' }, 'The old link then stops for everyone. Go on?')}</div>` : ''}</section>
+  return `${notReady()}<section class="box first"><h2>One link for all professors and SRs</h2><p>Send it once to their WhatsApp group. The first time, each one chooses their name and a four-digit PIN, and can then mark every talk. The PG records and the marks of others stay closed.</p>${all ? `<div class="acts">${btn('Copy the message', 'copy', { text: inviteAll(all) }, 'main')}${wa(inviteAll(all), 'line')}${sure('New link', 'newLink', { id: 'all staff' }, 'The old link then stops for everyone. Go on?')}</div>` : ''}</section>
   <h2 class="gap">${count(n, 'person', 'people')} can mark</h2><p>A personal link is only needed by a professor who also wants to follow the PG records.</p>
   <div class="tools"><div class="pickers"><input id="qs" type="search" placeholder="Find a name" aria-label="Find a name" value="${esc(S.qs)}" autocomplete="off"></div></div><div id="srow">${vStaffRows()}</div>
   <h2 class="gap">Add a person</h2><div class="row"><label class="field">Name<input id="newName" maxlength="60" placeholder="Dr. "></label><label class="field">Role${pickList('newRole', 'prof', [['prof', ROLES.prof], ['sr', ROLES.sr], ['head', ROLES.head]], 'Role')}</label>${btn('Add', 'addStaff', {}, 'main')}</div>
@@ -1156,8 +1145,8 @@ function vStaff() {
 }
 function vStaffRows() {
   const can = { head: 'Sees and corrects everything', prof: 'Marks every talk, sees all PG records', sr: 'Marks every talk, sees only their own marks' }, l = found(WHO.staff, S.qs); if (!l.length) return '<p class="lead">This name is not in the list. It can be added below.</p>';
-  return `<ul class="staff">${l.map(p => `<li class="${p.on ? '' : 'off'}"><div><b>${esc(p.name)}</b><small>${p.job || ROLES[p.role]}. ${!p.on ? 'Taken out' : p.seen ? `Last opened ${when(p.seen)}` : 'Not opened yet'}</small></div>${p.on ? btn(S.more === p.id ? 'Less' : 'More', 'more', { id: S.more === p.id ? '' : p.id }, 'plain') : btn('Let this person mark again', 'newLink', { id: p.id, yes: 1 }, 'line')}
-  ${S.more === p.id && p.on ? `<div class="more">${p.id === U.me.id ? '' : `<label class="field">Role${pickList('role-' + p.id, p.role, Object.entries(ROLES), 'Role')}</label>`}<p class="note">Personal link: ${can[p.role].charAt(0).toLowerCase() + can[p.role].slice(1)}.</p>${p.link ? `<div class="acts">${btn('Copy the personal link', 'copy', { text: inviteStaff(p) }, 'line')}${wa(inviteStaff(p), 'line')}${btn('Print as a slip', 'slips', { id: p.id }, 'line')}</div>` : ''}<div class="acts">${sure('New personal link', 'newLink', { id: p.id }, 'The old personal link then stops. Go on?')}${p.id === U.me.id ? '' : sure('Take out', 'stopLink', { id: p.id }, `Take ${esc(p.name)} out?`)}</div></div>` : ''}</li>`).join('')}</ul>`;
+  return `<ul class="staff">${l.map(p => `<li class="${p.on ? '' : 'off'}"><div><b>${esc(p.name)}</b><small>${p.job || ROLES[p.role]}. ${!p.on ? 'Taken out' : p.seen ? `Last opened ${when(p.seen)}` : 'Not opened yet'}${p.on && p.pin ? '. PIN chosen' : ''}</small></div>${p.on ? btn(S.more === p.id ? 'Less' : 'More', 'more', { id: S.more === p.id ? '' : p.id }, 'plain') : btn('Let this person mark again', 'newLink', { id: p.id, yes: 1 }, 'line')}
+  ${S.more === p.id && p.on ? `<div class="more">${p.id === U.me.id ? '' : `<label class="field">Role${pickList('role-' + p.id, p.role, Object.entries(ROLES), 'Role')}</label>`}<p class="note">Personal link: ${can[p.role].charAt(0).toLowerCase() + can[p.role].slice(1)}.</p>${p.link ? `<div class="acts">${btn('Copy the personal link', 'copy', { text: inviteStaff(p) }, 'line')}${wa(inviteStaff(p), 'line')}${btn('Print as a slip', 'slips', { id: p.id }, 'line')}</div>` : ''}<div class="acts">${p.pin ? sure('Reset the PIN', 'resetPin', { id: p.id }, 'A new PIN can then be chosen. Go on?') : ''}${sure('New personal link', 'newLink', { id: p.id }, 'The old personal link then stops. Go on?')}${p.id === U.me.id ? '' : sure('Take out', 'stopLink', { id: p.id }, `Take ${esc(p.name)} out?`)}</div></div>` : ''}</li>`).join('')}</ul>`;
 }
 function vPgLinks() {
   if (!WHO || WHO.error) return noPeople();
@@ -1229,14 +1218,14 @@ function paperSlips(a) {                                                        
 }
 
 /* ---------- drawing ---------- */
-const FRESH = () => ({ tab: '', talk: '', pg: '', span: '', month: '', team: '', year: '', q: '', qp: '', day: '', cal: '', calm: '', closing: '', sure: '', big: false, sub: 'staff', more: '', edit: '', res: '', marksOf: '', qn: '', qs: '', wait: null, draft: box.get('drafts') || {} });
+const FRESH = () => ({ tab: '', talk: '', pg: '', span: '', month: '', team: '', year: '', q: '', qp: '', day: '', cal: '', calm: '', closing: '', sure: '', sub: 'staff', more: '', edit: '', res: '', marksOf: '', qn: '', qs: '', pin1: '', pin2: '', wait: null, draft: box.get('drafts') || {} });
 let S = FRESH(), LIVE = null, last = '';
 const sure = (label, act, data, q, cls = 'line') => { const key = act + JSON.stringify(data); return S.sure === key ? `<span class="sure"><b>${q}</b><span>${btn('Yes', act, { ...data, yes: 1 }, 'main')}${btn('No', 'sure', { key: '' }, 'line')}</span></span>` : btn(label, 'sure', { key }, cls); };
 function tabs() {
   const r = U.me.role, duty = r === 'pg' && dutyDays().length;
-  return { prof: [['mark', 'Mark talks'], ['records', 'PG records'], ['board', 'Class board']], sr: [['mark', 'Mark talks'], ['board', 'Class board']], pg: [['mine', 'My record'], ...(duty ? [['class', 'The class']] : []), ['board', 'Class board']], head: [['overview', 'Overview'], ['tests', 'MCQ results'], ['mark', 'Mark talks'], ['records', 'PG records'], ['board', 'Class board'], ['people', 'People']], board: [['board', 'Class board']], names: [['names', 'Your name']] }[r];
+  return { prof: [['mark', 'Mark talks'], ['records', 'PG records'], ['board', 'Class board']], sr: [['mark', 'Mark talks'], ['board', 'Class board']], pg: [['mine', 'My record'], ...(duty ? [['class', 'The class']] : []), ['board', 'Class board']], head: [['overview', 'Overview'], ['tests', 'MCQ results'], ['mark', 'Mark talks'], ['records', 'PG records'], ['board', 'Class board'], ['people', 'People']], board: [['board', 'Class board']], names: [['names', 'Your name']], pin: [['pin', 'Your PIN']] }[r];
 }
-const VIEW = { names: vNames, mark: vMark, tests: vTests, records: vRecords, board: vBoard, class: vClass, overview: vOverview, people: vPeople, mine: vMine };
+const VIEW = { names: vNames, pin: vPin, mark: vMark, tests: vTests, records: vRecords, board: vBoard, class: vClass, overview: vOverview, people: vPeople, mine: vMine };
 function draw() {
   if (!U) return;
   const T = tabs(), ok = v => T.some(x => x[0] === v) || (v === 'class' && isHead()); if (!ok(S.tab)) { S.tab = firstTab(T); S.auto = 1; }
@@ -1249,7 +1238,6 @@ function draw() {
   const here = [S.tab, S.talk, S.pg, S.res, S.marksOf, S.sub, S.tab === 'class' ? S.day : '', !!(RES && RES.R)].join();
   $('#page').classList.toggle('new', here !== last);
   const d = $('#days'); if (d) { const b = $('#d' + CSS.escape(S.day)); if (sl != null) d.scrollLeft = sl; else if (b) d.scrollLeft = b.offsetLeft - d.clientWidth / 2 + 30; }
-  const c = DAYS[S.day], big = S.big && S.tab === 'class' && c && c.how === 'turns' && c.st; $('#big').hidden = !big; if (big) $('#big').innerHTML = `<div>${vTurns(c, !!c.shut || c.state === 'closed', 1)}</div>`;
   if (here !== last) { if (last) window.scrollTo(0, 0); last = here; }
   const e = fid && document.getElementById(fid); if (e) { e.focus({ preventScroll: true }); if (sel && e.setSelectionRange && e.type !== 'date') try { e.setSelectionRange(...sel); } catch (x) { /* not a text field */ } }
   light(); needData();
@@ -1272,7 +1260,7 @@ async function loadDay(id) {                                                    
   try { const d = await ask('day', id), mine = DAYS[id], q = waiting(id); if (q) fill(d, q); else if (was && mine && JSON.stringify(pack(mine)) !== was) fill(d, mine); DAYS[id] = d; keepDay(d); }
   catch (e) { DAYS[id] = DAYS[id] && DAYS[id].st ? DAYS[id] : { id, error: e.message }; }
 }
-const fill = (d, x) => Object.assign(d, { st: { ...x.st }, how: x.how, log: x.log, score: x.score, at: x.base === undefined ? x.at : x.base });      // the service still sees on which state the taps were made
+const fill = (d, x) => Object.assign(d, { st: { ...x.st }, how: x.how, score: x.score, at: x.base === undefined ? x.at : x.base });      // the service still sees on which state the taps were made
 const waiting = id => { const q = Q.find(x => x.id === 'day ' + id && ours(x)); return q && q.a[1]; };
 const keepDay = d => box.set('day', { k: LINK.key, d });                                                     // the class of the day opens at once, also without internet
 const dayKept = id => { const c = box.get('day'); if (!c || c.k !== LINK.key || c.d.id !== id) return null; const q = waiting(id); return q ? fill(c.d, q) : c.d; };
@@ -1293,7 +1281,7 @@ const keepLast = () => box.set('last', { key: LINK.key, u: U });
 AFTER.saveDay = (r, a) => { const d = DAYS[a[0]]; if (r.clash) { const by = r.day.by; DAYS[a[0]] = r.day; say(`${by || 'Somebody else'} changed this class in the meantime. The newer entries are shown.`, 1); draw(); } else if (d) { d.at = r.at; keepDay(d); } };
 for (const k of ['mark', 'saveDay']) REFUSED[k] = a => { if (k === 'saveDay') delete DAYS[a[0]]; refresh(); };
 const classDay = () => DAYS[S.day];
-const pack = d => ({ st: d.st, how: d.how, log: d.log, score: d.score, base: d.at });
+const pack = d => ({ st: d.st, how: d.how, score: d.score, base: d.at });
 function changed(d, wait) { S.closing = ''; send('day ' + d.id, 'saveDay', [d.id, JSON.parse(JSON.stringify(pack(d)))], wait == null ? 900 : wait); }
 async function settle(id) { const drop = () => { Q = Q.filter(x => x.out || x.id !== id || !ours(x)); box.set('queue', Q); }; drop(); for (let i = 0; i < 400 && sending && waitingFor(id); i++) await pause(150); drop(); }
 function setItem(i, v) {
@@ -1301,11 +1289,10 @@ function setItem(i, v) {
   LEVELS.forEach((l, k) => { const b = $(`#w${i}${k}`); b.classList.toggle('on', k <= v); b.setAttribute('aria-checked', k === v); b.tabIndex = k === v ? 0 : -1; });
   $('#lv' + i).textContent = LEVELS[v]; $('#sy' + i).textContent = ITEMS[i][1][v]; $('#total').innerHTML = vTotal(d); keepDrafts();
 }
-function teamInput(t, text, typed) {
+function teamInput(t, text) {
   const d = classDay(), n = text === '' ? null : Math.max(0, Math.min(9999, Math.round(parseFloat(String(text).replace(',', '.')) * 10) / 10)); if (n !== null && !Number.isFinite(n)) return;
-  d.how = 'marks'; d.log = ''; d.score = d.score || { A: null, B: null, C: null, D: null }; d.score[t] = n; if (TK.every(k => d.score[k] == null)) d.score = null;
+  d.how = 'marks'; d.score = d.score || { A: null, B: null, C: null, D: null }; d.score[t] = n; if (TK.every(k => d.score[k] == null)) d.score = null;
   const sc = d.score || {}, all = TK.every(k => sc[k] != null), pts = all ? placePoints(sc, U.R) : null;
-  if (!typed) $('#m' + t).value = n === null ? '' : n;
   for (const k of TK) $('#p' + k).textContent = pts ? count(pts[k], 'point') : '\u00a0';
   changed(d); $('#end').innerHTML = vEnd(d);
 }
@@ -1322,7 +1309,12 @@ const duty = async (from, to, pg) => { U.duty = (await ask('setDuty', from, to, 
 const ACT = {
   again() { WHO = LOG = null; refresh(); }, reload() { delete DAYS[S.day]; draw(); },
   iam(d) { whoAmI({ key: LINK.key.split('~')[0] + '~' + d.id, app: LINK.app }); }, notMe() { whoAmI({ key: LINK.key.split('~')[0], app: LINK.app }); },
-  tab(d) { Object.assign(S, { tab: d.v, pg: '', talk: '', res: '', marksOf: '', edit: '', closing: '', more: '' }); RES = null; if (d.v !== 'class') S.big = false; go(); if (Date.now() - LOADED > 60000) refresh(1); },
+  async pin(d, b) {
+    const base = LINK.key.split('~').slice(0, 2).join('~'), has = U.me.has, clear = () => { S.pin1 = S.pin2 = ''; draw(); const f = $('#pin1'); if (f) f.focus(); };
+    if (!/^\d{4}$/.test(S.pin1)) { say('The PIN has four digits.', 1); return; } if (!has && S.pin1 !== S.pin2) { say('The two PINs are not the same. Please type them again.', 1); clear(); return; }
+    await doing(b, async () => { try { const r = await ask('pin', S.pin1, has ? 0 : 1); whoAmI({ key: base + '~' + r.pass, app: LINK.app }); if (!has) say('Your PIN is saved'); } catch (e) { if (e.code === 'has') await refresh(1); if (e.code !== 'net') setTimeout(clear); throw e; } });
+  },
+  tab(d) { Object.assign(S, { tab: d.v, pg: '', talk: '', res: '', marksOf: '', edit: '', closing: '', more: '' }); RES = null; go(); if (Date.now() - LOADED > 60000) refresh(1); },
   pick(d) { S[d.key] = d.v; go(); }, sub(d) { S.tab = 'people'; S.sub = d.v; S.more = ''; go(); }, sure(d) { S.sure = d.key; draw(); }, more(d) { S.more = d.id; go(); }, edit(d) { S.edit = d.id; go(); },
   copy(d) { const no = () => say('Copying is not allowed here. Select the text instead.', 1); try { navigator.clipboard.writeText(d.text).then(() => say(d.said || 'Copied. Paste it in WhatsApp.'), no); } catch (e) { no(); } },
   // marking
@@ -1336,15 +1328,11 @@ const ACT = {
   // the class
   day(d) { Object.assign(S, { day: d.id, closing: '' }); go(); }, openClass(d) { delete DAYS[d.id]; Object.assign(S, { tab: 'class', day: d.id, closing: '' }); go(); },
   att(d) { const c = classDay(), s = c.st[d.id]; if (!s) c.st[d.id] = 'A'; else if (s === 'A') c.st[d.id] = 'L'; else delete c.st[d.id]; changed(c, 1500); draw(); },
-  answer(d) { const c = classDay(); if (c.log.length >= 300) return; c.log += d.t; c.score = turnScore(c.log); changed(c); draw(); },
-  undo() { const c = classDay(); c.log = c.log.slice(0, -1); c.score = c.log ? turnScore(c.log) : null; changed(c); draw(); },
-  how(d) { const c = classDay(); Object.assign(c, { how: d.v, log: '', score: d.v === 'form' ? c.form : null }); changed(c); draw(); },
-  bump(d) { const c = classDay().score, v = c && c[d.t] != null ? c[d.t] : 0; teamInput(d.t, String(Math.max(0, v + +d.n))); },
-  big(d) { S.big = !!d.on; draw(); },
+  how(d) { const c = classDay(); Object.assign(c, { how: d.v, score: d.v === 'form' ? c.form : null }); changed(c); draw(); },
   close0() { S.closing = ''; draw(); },
   async close(d, b) {
     const c = classDay(); if (!d.ok) { S.closing = c.id; draw(); $('#end').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
-    await doing(b, async () => { await settle('day ' + c.id); let r; try { r = await ask('closeDay', c.id, pack(c)); } catch (e) { if (e.code === 'net') { changed(c); S.closing = c.id; } throw e; } DAYS[c.id] = r.day; keepDay(r.day); S.closing = ''; S.big = false; if (r.clash) { say(`${r.day.by || 'Somebody else'} changed this class in the meantime. Please check it and close it again.`, 1); draw(); return; }
+    await doing(b, async () => { await settle('day ' + c.id); let r; try { r = await ask('closeDay', c.id, pack(c)); } catch (e) { if (e.code === 'net') { changed(c); S.closing = c.id; } throw e; } DAYS[c.id] = r.day; keepDay(r.day); S.closing = ''; if (r.clash) { say(`${r.day.by || 'Somebody else'} changed this class in the meantime. Please check it and close it again.`, 1); draw(); return; }
       if (U.board) U.board = r.board; const x = dutyDays().find(y => y.id === c.id); if (x) x.state = 'closed'; if (U.D) await refresh(1); keepLast(); draw(); say('The day is closed. The team table is updated.'); });
   },
   async openDay(d, b) { await doing(b, async () => { DAYS[S.day] = await ask('openDay', S.day); await reload('The day is open for corrections'); }); },
@@ -1370,6 +1358,7 @@ const ACT = {
   async unconfirm(d, b) { await doing(b, async () => { await ask('unconfirm', d.id); await reload(`${monthName(d.id)} is open again`); }); },
   async newYear(d, b) { await doing(b, async () => { await ask('newYear', U.year); S = FRESH(); for (const k of Object.keys(DAYS)) delete DAYS[k]; await reload('The new year has begun'); }); },
   async newLink(d, b) { await doing(b, async () => { await ask('newLink', d.id); WHO = null; S.more = ['board', 'all staff'].includes(d.id) ? '' : d.id; if (d.id === 'all staff') await refresh(1); go(); say('The new link is ready to send'); }); },
+  async resetPin(d, b) { await doing(b, async () => { await ask('resetPin', d.id); WHO = null; go(); say('The PIN is reset. A new one can be chosen with the common link.'); }); },
   async stopLink(d, b) { await doing(b, async () => { await ask('setStaff', d.id, { on: false }); WHO = null; await reload('This person can no longer mark'); }); },
   async addStaff(d, b) { const n = $('#newName').value.trim(); await doing(b, async () => { await ask('addStaff', n, $('#newRole').value); await reload(`${n} is added`); }); },
   async addAway(d, b) { await doing(b, async () => { const pg = $('#aPg').value, from = $('#aFrom').value, to = $('#aTo').value || from; if (!pg) throw new Refused('Choose the PG.'); await ask('addAway', pg, from, to, $('#aWhy').value); await reload('Added'); }); },
@@ -1384,7 +1373,8 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-do]'
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'note') { S.draft[S.talk].note = t.value; keepDrafts(); }
-  else if (t.matches('.step input')) { const v = t.value.replace(/[^\d.,]/g, ''); if (v !== t.value) t.value = v; teamInput(t.dataset.t, v, 1); }
+  else if (t.id === 'pin1' || t.id === 'pin2') { const v = t.value.replace(/\D/g, ''); if (v !== t.value) t.value = v; S[t.id] = v; }
+  else if (t.matches('.tm')) { const v = t.value.replace(/[^\d.,]/g, ''); if (v !== t.value) t.value = v; teamInput(t.dataset.t, v); }
   else if (t.id === 'q') { S.q = t.value; $('#rows').innerHTML = vRows(); } else if (t.id === 'qp') { S.qp = t.value; $('#prow').innerHTML = vPgRows(); }
   else if (t.id === 'qn') { S.qn = t.value; $('#nrow').innerHTML = vNameRows(); glue($('#nrow')); } else if (t.id === 'qs') { S.qs = t.value; $('#srow').innerHTML = vStaffRows(); glue($('#srow')); }
   else if (t.id === 'rawm') IN.raw = t.value; else if (t.id === 'outof') IN.outOf = t.value; else if (t.id === 'resmax') { RES.outOf = t.value; draw(); }
@@ -1414,9 +1404,8 @@ async function takeFile(f) {
 document.addEventListener('keydown', e => {
   const r = e.target.closest && e.target.closest('.wedge [role=radio]');
   if (r) { const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key], v = /^[0-4]$/.test(e.key) ? +e.key : step ? Math.max(0, Math.min(4, +r.dataset.v + step)) : null; if (v != null) { e.preventDefault(); setItem(+r.dataset.i, v); $(`#w${r.dataset.i}${v}`).focus(); } return; }
-  if ($('#big').hidden) return;
-  const k = e.key.toLowerCase(), i = 'abcd'.indexOf(k), c = classDay(); if (!c) return;
-  if (k === 'escape') ACT.big({}); else if (c.shut || c.state === 'closed') return; else if (i >= 0) ACT.answer({ t: TK[i] }); else if (k === 'n') ACT.answer({ t: 'n' }); else if (k === 'u') ACT.undo();
+  if (e.key === 'Enter' && e.target.matches('.tm')) { const n = $('#m' + TK[TK.indexOf(e.target.dataset.t) + 1]); if (n) n.focus(); else e.target.blur(); }
+  if (e.key === 'Enter' && e.target.matches('.pin input')) { const n = $('#pin2'); if (e.target.id === 'pin1' && n) n.focus(); else ACT.pin({}, $('#pinb')); }
 });
 window.addEventListener('online', () => { tries = 0; flush(); });
 window.addEventListener('afterprint', () => { $('#paper').innerHTML = ''; });
@@ -1431,7 +1420,7 @@ async function tick() {
 
 /* ---------- opening ---------- */
 function overlay(t0) {                                                                                       // entries still on their way, or saved while the page was loading, stay visible
-  LIVE = U.live || null; if (U.me.role === 'names') return;
+  LIVE = U.live || null; if (['names', 'pin'].includes(U.me.role)) return;
   for (const x of Q) if (x.f === 'mark' && ours(x)) putMark(x.a[0], { by: x.a[3] || U.me.id, items: x.a[1], note: x.a[2], at: now() }, 1);
   for (const x of RECENT) if (x.at > t0 - 4000 && ours(x)) putMark(x.id, x.m, 1);
 }
