@@ -16,7 +16,7 @@
 :root{color-scheme:light dark;
 --bg:light-dark(#fff,#111b2f);--ink:light-dark(#17263f,#eef3fb);--soft:light-dark(#4d5c77,#aebbd2);--line:light-dark(#d5dce8,#33435f);--pale:light-dark(#eef1f6,#1c2a45);
 --band:light-dark(#17263f,#0a1222);--act:light-dark(#17263f,#eef3fb);--onact:light-dark(#fff,#17263f);--gold:#ffc93c;
---ta:#2e5e8c;--tb:#1f7a63;--tc:#a8620f;--td:#8c3b3b}
+--ta:#241a3d;--tb:#0f4a4a;--tc:#14233f;--td:#5a1626;--rim:#d9a93f}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:16px;-webkit-text-size-adjust:100%}
@@ -51,6 +51,7 @@ a.line,a.main{display:inline-grid;place-items:center;text-align:center;text-deco
 .line:hover:not(:disabled){border-color:var(--ink)}
 .back{background:none;border:0;padding:14px 0 0;color:var(--soft);font-weight:600;min-height:44px;text-decoration:underline;text-underline-offset:4px}
 .k{display:inline-grid;place-items:center;flex:none;width:30px;height:30px;border-radius:8px;font-weight:800;font-size:16px;color:#fff;line-height:1}
+.k svg,.tile>span svg,.podium span svg,.houses span svg{display:block;width:100%;height:100%}
 .kA,.tA{background:var(--ta)}.kB,.tB{background:var(--tb)}.kC,.tC{background:var(--tc)}.kD,.tD{background:var(--td)}
 .kA,.kB,.kC,.kD,.tA,.tB,.tC,.tD{color:#fff}.kn{background:var(--pale);color:var(--soft)}
 .n{text-align:right;font-variant-numeric:tabular-nums}
@@ -122,28 +123,28 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:15px;marg
 .ph{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:46px}.ph .line{flex:none}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
 .tile{border:0;border-radius:16px;padding:14px 16px 13px;display:grid;grid-template-columns:auto 1fr;gap:0 10px;text-align:left;align-items:center;min-height:148px;align-content:space-between}
-.tile>span{width:34px;height:34px;border-radius:9px;background:#fff;color:var(--ink);display:grid;place-items:center;font-weight:800;font-size:19px}
-.tA>span{color:var(--ta)}.tB>span{color:var(--tb)}.tC>span{color:var(--tc)}.tD>span{color:var(--td)}
-.tile em{font-style:normal;font-weight:700;font-size:17px;letter-spacing:-.01em}
+.tile>span{width:46px;height:46px}
+.tile,.houses li,.podium>div>div{box-shadow:inset 0 0 0 2px var(--rim)}.race i,.ledger .w{box-shadow:inset 0 0 0 1px var(--rim)}
+.tile em{font-style:normal;font-weight:700;font-size:18px;line-height:1.2;letter-spacing:-.01em}em i{display:block;font-style:normal;font-weight:600;font-size:14px;letter-spacing:0}
 .tile>b{grid-column:1/-1;font-size:64px;line-height:1;letter-spacing:-.05em;font-weight:800;font-variant-numeric:tabular-nums}
 .tile small{grid-column:1/-1;color:#fff;font-size:14px;font-weight:600}
 .tile .tm{grid-column:1/-1;width:100%;min-height:58px;margin:12px 0 8px;border:0;border-radius:10px;text-align:center;font-size:30px;font-weight:800;color:#17263f;background:#fff;padding:4px}.tile .tm::placeholder{color:#5b6b86;font-size:17px;font-weight:600}
 .pin{max-width:320px}.pin input{font-size:26px;letter-spacing:.35em;text-align:center;min-height:56px}
 
 .top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:0 56px}.top>:nth-child(2){grid-column:2;grid-row:1/3}.top>:nth-child(3){grid-column:1;margin-top:30px}.top .prizes{grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));margin-top:12px}.top .twelve{grid-template-columns:repeat(6,minmax(0,1fr));margin-top:12px;gap:8px 4px}.top+.line{margin-top:20px}
-.race{display:grid;gap:18px;align-content:start;padding-top:32px}.race li{display:grid;grid-template-columns:30px 1fr auto;gap:6px 12px;align-items:center}.race b{font-weight:700;font-size:18px}.race strong{font-size:28px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
+.race{display:grid;gap:18px;align-content:start;padding-top:32px}.race li{display:grid;grid-template-columns:44px 1fr auto;gap:6px 12px;align-items:center}.race .k{width:44px;height:44px}.race b{font-weight:700;font-size:18px}.race strong{font-size:28px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
 .race .bar{grid-column:1/-1;grid-row:2;height:20px}.race .tA{background:var(--ta)}.race .tB{background:var(--tb)}.race .tC{background:var(--tc)}.race .tD{background:var(--td)}
 .podium{--H:clamp(230px,30vw,400px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;align-items:end;margin-top:22px}
 .podium>div{display:grid;justify-items:center}
 .podium>div>div{width:100%;height:calc(var(--H)*var(--h));border-radius:10px 10px 0 0;padding:12px 12px 14px;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
-.podium div>span{font-size:clamp(28px,4.4vw,50px);font-weight:800;line-height:1;color:#fff}
-.podium em{font-style:normal;font-weight:600;font-size:15px;display:none}.podium b{margin-top:auto;font-size:clamp(24px,3.4vw,38px);line-height:1;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.podium div>span{--c:clamp(40px,5vw,64px);width:var(--c);height:var(--c);flex:none;align-self:center}
+.podium em{font-style:normal;font-weight:700;font-size:clamp(12px,1.7vw,19px);line-height:1.2;letter-spacing:-.02em;align-self:center;text-align:center}.podium em i{font-size:.82em}.podium b{margin-top:auto;align-self:center;font-size:clamp(24px,3.4vw,38px);line-height:1;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
 .cup{width:62px;height:62px;margin-bottom:8px;fill:var(--gold);stroke:var(--gold)}
 .prizes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:0 32px}
-.prizes li{border-top:1px solid var(--line);padding:14px 0 16px;display:grid;grid-template-columns:30px 1fr;gap:1px 12px;align-content:start}.prizes .k{grid-row:1/4}.prizes b{font-size:21px;font-weight:700;letter-spacing:-.02em;line-height:1.25}.prizes span:not(.k){font-size:15px;color:var(--soft)}
+.prizes li{border-top:1px solid var(--line);padding:14px 0 16px;display:grid;grid-template-columns:44px 1fr;gap:1px 12px;align-content:start}.prizes .k{grid-row:1/4;width:44px;height:44px}.prizes b{font-size:21px;font-weight:700;letter-spacing:-.02em;line-height:1.25}.prizes span:not(.k){font-size:15px;color:var(--soft)}
 p.full{max-width:none;font-size:15px;margin-top:8px}
-.ledger{max-width:760px}.ledger td{padding-block:8px}.ledger .n{width:52px;text-align:center;padding-inline:3px}.ledger .n span{display:grid;place-items:center;min-height:34px;border-radius:8px;font-weight:600}.ledger .n .k{margin:auto;min-height:0}.ledger .w{color:#fff;font-weight:800}.ledger tfoot th{border-top:2px solid var(--ink);color:var(--ink);font-size:19px;font-weight:800}
-.twelve{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}.twelve li{display:grid;gap:4px;text-align:center;align-content:start}.twelve span{display:grid;place-items:center;height:56px;border-radius:9px;font-size:24px;font-weight:800;color:#fff}
+.ledger{max-width:760px}.ledger td{padding-block:8px}.ledger .n{width:52px;text-align:center;padding-inline:3px}.ledger .n span{display:grid;place-items:center;min-height:34px;border-radius:8px;font-weight:600}.ledger .n .k{margin:auto;min-height:0;width:38px;height:38px}.ledger th.n small{display:block;text-align:center;font-weight:700;color:var(--ink)}.ledger .w{color:#fff;font-weight:800}.ledger tfoot th{border-top:2px solid var(--ink);color:var(--ink);font-size:19px;font-weight:800}
+.twelve{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}.twelve li{display:grid;gap:4px;text-align:center;align-content:start}.twelve span{display:grid;place-items:center;width:100%;height:56px}
 
 .need{display:grid;gap:0;margin-top:18px}.need li{border-top:1px solid var(--line);padding:16px 0 18px}.need h2{font-size:18px}.need p{color:var(--soft)}.need .line{margin-top:10px}
 .hands{display:flex;flex-wrap:wrap;gap:8px}.hands .line{margin:4px 0 0;color:var(--ink);font-weight:500;text-align:left}
@@ -160,9 +161,8 @@ p.full{max-width:none;font-size:15px;margin-top:8px}
 .need .staff{margin-top:12px}.home{background:var(--pale);border-radius:16px;padding:16px 18px;margin:18px 0 0;max-width:800px}.home .acts{margin-top:10px}.told{background:var(--pale);border-radius:12px;padding:12px 16px;margin-top:14px;font-weight:600;max-width:800px}
 #say{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));translate:-50% 90px;background:var(--act);color:var(--onact);font-weight:600;padding:13px 20px;border-radius:12px;opacity:0;transition:.22s;z-index:10;width:max-content;max-width:calc(100vw - 32px);text-align:center;pointer-events:none}
 #say.on{translate:-50% 0;opacity:1}body:has(.bar2) #say,body:has(.sheet) #say{bottom:96px}
-@media(min-width:760px){.podium em{display:block}}
 @media(max-width:860px){.sheet,.rec,.class.two,.top,.cal{grid-template-columns:minmax(0,1fr)}.top>*,.top>:nth-child(n){grid-column:1;grid-row:auto}.side{position:static;padding-top:14px}.total{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);margin-inline:-16px;padding:10px 16px max(10px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:16px;justify-content:space-between}.total p{margin:0;min-height:46px;align-items:center}.total b{font-size:38px}.total .main{width:auto;flex:none}.sheet>.side{display:contents}.sheet>.side label{margin-top:16px}}
-@media(max-width:560px){header p b{font-size:18px}#tabs{gap:18px}#tabs button{font-size:15px}.podium{--H:200px}.seg{width:100%}.seg button{flex:1 1 auto;padding-inline:4px;font-size:14px}.pickers input{max-width:none;flex-basis:100%}.marked td:first-child{width:52%}.tile{min-height:134px;padding:12px}.tile>b{font-size:54px}.tile em{font-size:15px}.podium>div>div{padding:10px 8px 12px}.twelve{grid-template-columns:repeat(6,minmax(0,1fr))}.names{gap:24px}.who .k{width:48px;height:48px;font-size:26px}.sees,.sees tbody,.sees tr,.sees td{display:block}.sees thead{display:none}.sees td{border:0;padding:2px 0;width:auto!important}.sees tr{border-top:1px solid var(--line);padding:12px 0;display:block}.sees td:nth-child(2)::before{content:"Enters: ";color:var(--soft)}.sees td:nth-child(3)::before{content:"Sees: ";color:var(--soft)}}
+@media(max-width:560px){header p b{font-size:18px}#tabs{gap:18px}#tabs button{font-size:15px}.podium{--H:260px}.seg{width:100%}.seg button{flex:1 1 auto;padding-inline:4px;font-size:14px}.pickers input{max-width:none;flex-basis:100%}.marked td:first-child{width:52%}.tile{min-height:134px;padding:12px}.tile>b{font-size:54px}.tile em{font-size:16px}.podium>div>div{padding:9px 4px 8px;gap:4px}.twelve{grid-template-columns:repeat(6,minmax(0,1fr))}.names{gap:24px}.who .k{width:48px;height:48px;font-size:26px}.sees,.sees tbody,.sees tr,.sees td{display:block}.sees thead{display:none}.sees td{border:0;padding:2px 0;width:auto!important}.sees tr{border-top:1px solid var(--line);padding:12px 0;display:block}.sees td:nth-child(2)::before{content:"Enters: ";color:var(--soft)}.sees td:nth-child(3)::before{content:"Sees: ";color:var(--soft)}}
 @media(prefers-reduced-motion:no-preference){.new .podium>div>div{animation:rise .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*110ms);transform-origin:bottom}.new .cup{animation:drop .35s .85s ease-out both}@keyframes rise{from{transform:scaleY(.02)}}@keyframes drop{from{opacity:0;transform:translateY(-14px)}}}
 
 /* ---------- the parts that only the real version has ---------- */
@@ -175,12 +175,12 @@ select{min-height:46px;width:auto;max-width:100%;padding:8px 34px 8px 12px;font-
 .sure{display:inline-flex;flex-wrap:wrap;gap:8px 10px;align-items:center}.sure b{font-weight:600}.sure span{display:inline-flex;gap:10px}.sure button{margin-top:0}
 .cards{margin-bottom:34px}.cards li{grid-template-columns:1fr}.cards .line{margin-top:14px;width:100%;background:var(--bg)}
 .pickers select{flex:none}
-.houses{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:24px}.houses li{border-radius:16px;padding:16px;display:grid;gap:2px;align-content:end;min-height:150px}.houses span{font-size:44px;font-weight:800;line-height:1;margin-bottom:auto}.houses b{font-size:19px}.houses small{color:#fff;font-size:14px}
+.houses{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:24px}.houses li{border-radius:16px;padding:16px;display:grid;gap:2px;align-content:end;min-height:150px}.houses span{width:76px;height:76px;margin:0 0 auto -6px}.houses em{font-style:normal;font-weight:700;font-size:19px;line-height:1.25;margin-top:8px}.houses small{color:#fff;font-size:14px}
 .choose{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));gap:8px;margin-top:14px}.choose button{width:100%;min-height:52px;border:2px solid var(--line);border-radius:10px;background:none;font-weight:600;line-height:1.25;padding:6px 10px;text-align:left}.choose button:hover{border-color:var(--ink)}
 .as{margin:0 0 4px;font-size:17px}.as .plain{padding:9px 6px}
 .box{margin-top:38px;background:var(--pale);border-radius:16px;padding:20px;max-width:800px}.box table{background:none}.box .ledger{margin-top:8px}.box p{max-width:none}.box.first{margin-top:18px}
 .live{margin-top:20px}.live .ph{align-items:baseline;flex-wrap:wrap}.live .ph p{font-weight:600;color:var(--soft)}
-@media(min-width:900px){.live .tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}.live .tile{min-height:260px;padding:20px}.live .tile>b{font-size:112px}.live .tile em{font-size:22px}.live .tile small{font-size:17px}}
+@media(min-width:900px){.live .tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}.live .tile{min-height:260px;padding:20px}.live .tile>b{font-size:112px}.live .tile>span{width:84px;height:84px}.live .tile em{font-size:24px}.live .tile em i{font-size:18px}.live .tile small{font-size:17px}}
 .twelve .soon{opacity:.55}
 .jobs .pm{padding-top:12px}.jobs .pm+.pm{margin-top:0}.jobs .pm .acts{margin-top:8px}.end{scroll-margin:16px}
 .days .none{color:var(--soft);opacity:.7}
@@ -209,12 +209,62 @@ select{min-height:46px;width:auto;max-width:100%;padding:8px 34px 8px 12px;font-
   .a4 h2{font-size:14px;margin:14px 0 2px}.a4 p{margin:6px 0 0;max-width:none}.a4 table{margin-top:8px}.a4 th,.a4 td{padding:4px 8px 4px 0;font-size:11.5px;color:#000;border-top:1px solid #bbb}.a4 thead th{border-top:0;border-bottom:1.5px solid #17263f}.a4 tfoot th{border-top:1.5px solid #17263f;font-size:13px;font-weight:700}
   .a4 td.n+td:not(.n),.a4 th.n+th:not(.n){padding-left:18px}.a4 .id th{width:12%;font-weight:600}.a4 .id td{width:38%;font-weight:600}.a4 .tight th,.a4 .tight td{padding-block:2.5px}.a4 .halves{display:grid;grid-template-columns:1fr 1fr;gap:0 9mm;align-items:start}.a4 .halves th,.a4 .halves td{font-size:10.5px;line-height:1.3}.a4 .halves td:first-child{white-space:nowrap}
   .a4 footer{margin-top:auto;padding-top:46px;display:flex;justify-content:space-between}.a4 footer span{border-top:1px solid #000;width:200px;text-align:center;padding-top:5px}
-  .poster .podium{--H:210px;max-width:none;margin-top:14px}.poster .podium>div>div{padding:9px 12px 10px;gap:2px}.poster .podium div>span{font-size:28px}.poster .podium b{font-size:27px}.poster .podium em{display:block;font-size:16px;line-height:1.2}.poster .prizes{margin-top:16px;grid-template-columns:repeat(3,1fr);gap:0 20px}.poster .prizes li{break-inside:avoid}.poster .prizes b{font-size:17px}.poster .prizes span:not(.k){font-size:12px}.poster .ledger{max-width:none;margin-top:16px}.poster .ledger td,.poster .ledger th{padding-block:1.5px}.poster .ledger td small{display:inline;margin-left:7px;font-size:11px}.poster .ledger .n span{min-height:19px}.poster .ledger .k{width:22px;height:22px;font-size:12px}.poster .cup{width:44px;height:44px}
+  .poster .podium{--H:196px;max-width:none;margin-top:14px}.poster .podium>div>div{padding:7px 8px 6px;gap:0}.poster .podium div>span{--c:34px}.poster .podium em i{display:none}.poster .podium b{font-size:27px}.poster .podium em{font-size:16px;line-height:1.2}.poster .prizes{margin-top:12px;grid-template-columns:repeat(4,1fr);gap:0 14px}.poster .prizes li{grid-template-columns:32px 1fr;gap:1px 8px;padding:10px 0}.poster .prizes .k{width:32px;height:32px}.poster .prizes small{font-size:11px}.poster .prizes li{break-inside:avoid}.poster .prizes b{font-size:17px}.poster .prizes span:not(.k){font-size:12px}.poster .ledger{max-width:none;margin-top:16px}.poster .ledger td,.poster .ledger th{padding-block:1.5px}.poster .ledger td small{display:inline;margin-left:7px;font-size:11px}.poster .ledger .n span{min-height:19px}.poster .ledger .n .k{display:block;width:22px;height:22px;min-height:0}.poster .ledger .k svg{width:22px;height:22px}.poster .cup{width:44px;height:44px}
   .slips{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(5,1fr);gap:0;min-height:0;height:268mm}.slips>div{display:grid;grid-template-columns:37mm 1fr;gap:5mm;align-items:center;border:1px dashed #999;padding:4mm;break-inside:avoid}.slips p{display:grid;gap:3px;margin:0}.slips b{font-size:16px}.slips span{font-size:12px}.slips small{font-size:10px;color:#000;margin-top:4px}
 }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<symbol id="gA" viewBox="-9 0 118 118"><path d="M8 8H92V58C92 84 72 100 50 110C28 100 8 84 8 58Z" fill="#241A3D" stroke="#D9A93F" stroke-width="4" stroke-linejoin="round"/>
+<path d="M35 32L31 17L42 24L50 13L58 24L69 17L65 32Z" fill="#E8BC55"/>
+<g stroke-width="7" stroke-linecap="round">
+<path d="M50 62V43" stroke="#5CC98B" transform="rotate(0 50 76)"/>
+<path d="M50 62V43" stroke="#4FC3D9" transform="rotate(22 50 76)"/>
+<path d="M50 62V43" stroke="#5B8DEF" transform="rotate(44 50 76)"/>
+<path d="M50 62V43" stroke="#9B72E8" transform="rotate(66 50 76)"/>
+<path d="M50 62V43" stroke="#F0CF55" transform="rotate(-22 50 76)"/>
+<path d="M50 62V43" stroke="#F0924A" transform="rotate(-44 50 76)"/>
+<path d="M50 62V43" stroke="#E0574F" transform="rotate(-66 50 76)"/>
+</g>
+<circle cx="50" cy="76" r="7" fill="#F4F6F8"/>
+<path d="M32 92C35 86 38 86 41 92S47 98 50 92S54 86 56 92S60 98 62 92S65 86 67 92" fill="none" stroke="#F4F6F8" stroke-width="2.5" stroke-linecap="round"/></symbol>
+<symbol id="gB" viewBox="-9 0 118 118"><path d="M8 8H92V58C92 84 72 100 50 110C28 100 8 84 8 58Z" fill="#0F4A4A" stroke="#D9A93F" stroke-width="4" stroke-linejoin="round"/>
+<path d="M35 32L31 17L42 24L50 13L58 24L69 17L65 32Z" fill="#E8BC55"/>
+<path d="M45.0 77.0L35.0 45.0M49.0 76.0L47.0 39.0M53.0 76.0L59.0 42.0M57.0 78.0L70.0 52.0M43.0 83.0L25.0 66.0" stroke="#2C8886" stroke-width="9" stroke-linecap="round" fill="none"/>
+<path d="M41 76L59 74L61 80L57 90V101H43V90L39 82Z" fill="#2C8886" stroke="#2C8886" stroke-width="3" stroke-linejoin="round"/>
+<path d="M45.0 77.0L41.4 65.5M40.2 61.6L38.5 56.2M37.3 52.4L36.4 49.5M35.3 46.0L34.8 44.4M49.0 76.0L48.3 62.7M48.0 58.2L47.7 52.0M47.5 47.5L47.3 44.2M47.1 40.1L47.0 38.3M53.0 76.0L55.2 63.8M55.9 59.7L56.9 53.9M57.6 49.8L58.2 46.8M58.8 43.0L59.1 41.3M57.0 78.0L61.7 68.6M63.2 65.5L65.5 61.1M67.0 58.0L68.2 55.6M69.6 52.8L70.3 51.5M43.0 83.0L36.5 76.9M34.0 74.5L30.0 70.8M27.5 68.4L25.0 66.0" stroke="#EFFCFB" stroke-width="3.6" stroke-linecap="round" fill="none"/>
+<g fill="#EFFCFB">
+<circle cx="45.5" cy="84" r="2"/>
+<circle cx="50" cy="82.5" r="2"/>
+<circle cx="54.5" cy="84" r="2"/>
+<circle cx="47.5" cy="88.3" r="2"/>
+<circle cx="52.5" cy="88.3" r="2"/>
+</g>
+<path d="M47 94V101M53 94V101" stroke="#EFFCFB" stroke-width="3.6" stroke-linecap="round"/>
+<path d="M51.5 55.2L61.3 56.9" stroke="#E8BC55" stroke-width="4" stroke-linecap="round"/></symbol>
+<symbol id="gC" viewBox="-9 0 118 118"><path d="M8 8H92V58C92 84 72 100 50 110C28 100 8 84 8 58Z" fill="#14233F" stroke="#D9A93F" stroke-width="4" stroke-linejoin="round"/>
+<path d="M35 32L31 17L42 24L50 13L58 24L69 17L65 32Z" fill="#E8BC55"/>
+<circle cx="31" cy="16" r="2.5" fill="#6FD6E8"/>
+<circle cx="50" cy="13" r="2.5" fill="#6FD6E8"/>
+<circle cx="69" cy="16" r="2.5" fill="#6FD6E8"/>
+<circle cx="50" cy="65" r="25" fill="#070D1A" stroke="#E8BC55" stroke-width="7"/>
+<circle cx="50" cy="65" r="25" fill="none" stroke="#14233F" stroke-width="2" stroke-dasharray="3 5"/>
+<ellipse cx="50" cy="65" rx="13" ry="16" fill="#8E9BAD" stroke="#F4F6F8" stroke-width="2.5"/>
+<path d="M50 51V58M50 72V79M47 60C43 62 43 67 47 69M53 60C57 62 57 67 53 69" fill="none" stroke="#14233F" stroke-width="2.5" stroke-linecap="round"/></symbol>
+<symbol id="gD" viewBox="-9 0 118 118"><path d="M8 8H92V58C92 84 72 100 50 110C28 100 8 84 8 58Z" fill="#5A1626" stroke="#D9A93F" stroke-width="4" stroke-linejoin="round"/>
+<path d="M35 32L31 17L42 24L50 13L58 24L69 17L65 32Z" fill="#E8BC55"/>
+<g fill="none" stroke="#F2C9A8" stroke-width="2.5">
+<ellipse cx="34" cy="65" rx="16" ry="23"/>
+<ellipse cx="66" cy="65" rx="16" ry="23"/>
+<ellipse cx="39" cy="65" rx="11" ry="14"/>
+<ellipse cx="61" cy="65" rx="11" ry="14"/>
+</g>
+<path d="M18 70L13.5 62H22.5ZM82 70L77.5 62H86.5Z" fill="#F2C9A8"/>
+<rect x="43" y="45" width="14" height="20" fill="#E8BC55"/>
+<rect x="43" y="65" width="14" height="20" fill="#E6EAEE"/>
+<path d="M50 78V54M45.5 58L50 52L54.5 58" fill="none" stroke="#5A1626" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
 <header><p><b>PG Academic Scores</b><span id="me"></span></p><p id="net" role="status"></p></header>
 <main><nav id="tabs" aria-label="Pages" hidden></nav><div id="home"></div><div id="page"></div></main>
 <dialog id="ask" aria-labelledby="askh"></dialog>
@@ -231,10 +281,10 @@ select{min-height:46px;width:auto;max-width:100%;padding:8px 34px 8px 12px;font-
    In v, a number, 'Q' for the PG's own questions, 'A' absent from the theory exam, '' no answer. */
 const TK = ['A', 'B', 'C', 'D'];
 const TEAMS = {
-  A: { name: 'Roentgen', motto: 'Nothing Stays Hidden' },
-  B: { name: 'Curie', motto: 'We Glow in the Dark' },
-  C: { name: 'Hounsfield', motto: 'Every Slice Tells' },
-  D: { name: 'Larmor', motto: 'We Spin as One' },
+  A: { name: 'Spectra', motto: 'See beyond the visible' },
+  B: { name: 'Röntgen', motto: 'Where seeing began' },
+  C: { name: 'Hounsfield', motto: 'Where every unit counts' },
+  D: { name: 'Tesla', motto: 'Strength in every field' },
 };
 const BATCHES = ['Final', '2nd', '1st'];
 const PARTS = [['talks', 'Talks'], ['tests', 'Tests'], ['team', 'Team'], ['attend', 'Attendance']];
@@ -655,8 +705,10 @@ const when = t => t ? `${shortDay(t.slice(0, 10))}, ${clock12(t.slice(11, 16))}`
 const monthName = m => MN[+m.slice(5, 7) - 1];
 const nth = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 const count = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
-const chip = t => TEAMS[t] ? `<span class="k k${t}">${t}</span>` : '<span class="k kn">-</span>';
-const house = t => 'House ' + TEAMS[t].name;
+const crest = t => `<svg aria-hidden="true"><use href="#g${t}"/></svg>`;                                 // the icons of the four groups stand once in the page
+const chip = t => TEAMS[t] ? `<span class="k" role="img" aria-label="Group ${t}">${crest(t)}</span>` : '<span class="k kn">-</span>';
+const house = t => `Group ${t} (${TEAMS[t].name})`;
+const badge = t => `<span>${crest(t)}</span><em><i>Group ${t}</i>${TEAMS[t].name}</em>`;
 const yearOf = y => y === 'Final' ? 'Final year' : y + ' year';
 const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 const who = p => `${esc(p.name)}, ${yearOf(p.year).toLowerCase()}${p.team ? ', ' + house(p.team) : ''}`;
@@ -859,16 +911,16 @@ function record(p, x, picker) {
 
 /* ---------- the class board ---------- */
 const TROPHY = '<svg class="cup" viewBox="0 0 64 64" aria-hidden="true"><path d="M18 8h28v14c0 9-6 16-14 16S18 31 18 22z"/><path d="M18 13H8c0 10 4 15 11 16M46 13h10c0 10-4 15-11 16" fill="none" stroke-width="5"/><path d="M29 37h6v9h-6zM21 46h22v9H21z"/></svg>';
-const vPodium = (o, tot, cup) => `<div class="podium" role="img" aria-label="${o.map((t, i) => `${nth(i + 1)} ${house(t)}, ${tot[t]} points`).join('; ')}">${o.map((t, i) => `<div style="--h:${[1, .78, .6, .46][o.findIndex(u => tot[u] === tot[t])]};--i:${3 - i}">${cup && tot[t] === tot[o[0]] ? TROPHY : ''}<div class="t${t}"><span>${t}</span><em>${TEAMS[t].name}</em><b>${tot[t]}</b></div></div>`).join('')}</div>`;
+const vPodium = (o, tot, cup) => `<div class="podium" role="img" aria-label="${o.map((t, i) => `${nth(i + 1)} ${house(t)}, ${tot[t]} points`).join('; ')}">${o.map((t, i) => `<div style="--h:${[1, .78, .6, .46][o.findIndex(u => tot[u] === tot[t])]};--i:${3 - i}">${cup && tot[t] === tot[o[0]] ? TROPHY : ''}<div class="t${t}">${badge(t)}<b>${tot[t]}</b></div></div>`).join('')}</div>`;
 const vBars = (o, tot) => { const mx = Math.max(1, ...Object.values(tot)); return `<ol class="race">${o.map(t => `<li>${chip(t)}<b>${house(t)}</b><div class="bar"><i class="t${t}" style="width:${100 * tot[t] / mx}%"></i></div><strong>${tot[t]}</strong></li>`).join('')}</ol>`; };
-const vLedger = (contests, total) => `<table class="ledger"><thead><tr><th>Contest</th>${TK.map(t => `<th class="n">${chip(t)}</th>`).join('')}</tr></thead><tbody>${contests.map(c => `<tr><td><b>${esc(c.label)}</b><small>${c.end ? 'whole month' : shortDay(c.date)}</small></td>${TK.map(t => `<td class="n"><span class="${c.points[t] === U.R.places[0] ? 'w k' + t : ''}">${c.points[t]}</span></td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><th>Total</th>${TK.map(t => `<th class="n">${total[t]}</th>`).join('')}</tr></tfoot></table>`;
+const vLedger = (contests, total) => `<table class="ledger"><thead><tr><th>Contest</th>${TK.map(t => `<th class="n">${chip(t)}<small>${t}</small></th>`).join('')}</tr></thead><tbody>${contests.map(c => `<tr><td><b>${esc(c.label)}</b><small>${c.end ? 'whole month' : shortDay(c.date)}</small></td>${TK.map(t => `<td class="n"><span class="${c.points[t] === U.R.places[0] ? 'w k' + t : ''}">${c.points[t]}</span></td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><th>Total</th>${TK.map(t => `<th class="n">${total[t]}</th>`).join('')}</tr></tfoot></table>`;
 const boardMonth = B => { const k = Object.keys(B.months); return S.month === 'year' && k.length ? 'year' : B.months[S.month] ? S.month : k[k.length - 1]; };
 const headline = (M, k) => {
   const o = order(M.total), L = leaders(M.total), m = monthName(k);
   if (trial(k)) return 'Trial days';
   if (M.state === 'confirmed') return `${list(L.map(house))} ${L.length > 1 ? 'share' : 'wins'} ${m}`;
   if (!M.contests.length) return `${m} ${M.classes > M.left ? 'has begun' : 'is about to begin'}`;
-  return L.length > 3 ? 'All four houses are level' : L.length > 1 ? `${list(L.map(house))} are level at the top` : `${house(o[0])} leads ${m}`;
+  return L.length > 3 ? 'All four groups are level' : L.length > 1 ? `${list(L.map(house))} are level at the top` : `${house(o[0])} leads ${m}`;
 };
 function prizeText(W) {
   return [...W.talk.map(x => ['Best seminar', x, `${x.topic}, ${Math.round(x.v)} out of 100`]), ...W.tests.map(x => [`Highest in tests, ${yearOf(x.year).toLowerCase()}`, x, `average ${Math.round(x.v)}%`])];
@@ -884,7 +936,7 @@ function vBoard() {
   if (k === 'year') return live + pick + vYear(B, mids);
   const M = B.months[k], o = order(M.total), end = M.state === 'confirmed', W = M.prizes, P = prizeText(W), behind = o.find(t => M.total[t] < M.total[o[0]]);
   const next = !end && B.next && B.next.date.slice(0, 7) === k ? ` Next class: ${longDay(B.next.date)}.` : '';
-  const line = trial(k) ? 'Only for trying the page. These entries disappear on 1 January.' : end ? `${list(leaders(M.total).map(t => TEAMS[t].motto))}. ${count(M.contests.length, 'contest')}.` : M.contests.length ? `${count(M.contests.length, 'contest')} so far${behind ? `, ${count(M.total[o[0]] - M.total[behind], 'point')} ahead of ${house(behind)}` : ''}.${next}` : `No contest has been held yet.${next}`;
+  const line = trial(k) ? 'Only for trying the page. These entries disappear on 1 January.' : end ? `${list(leaders(M.total).map(t => TEAMS[t].motto))}. ${count(M.contests.length, 'contest')}.` : M.contests.length ? `${count(M.contests.length, 'contest')} so far${behind ? `, ${count(M.total[o[0]] - M.total[behind], 'point')} ahead of ${TEAMS[behind].name}` : ''}.${next}` : `No contest has been held yet.${next}`;
   return `${live}${pick}<div class="top"><div><h1>${headline(M, k)}</h1><p class="lead">${line}</p></div>${end ? vPodium(o, M.total, 1) : vBars(o, M.total)}<div>
   ${P.length ? `<h2>${end ? `Prizes for ${monthName(k)}` : 'Best so far'}</h2><ul class="prizes">${P.map(([a, x, b]) => `<li>${chip(x.team)}<small>${a}</small><b>${esc(x.name)}</b><span>${esc(b)}</span></li>`).join('')}</ul>` : ''}
   ${W.full.length && (end || M.classes > M.left) ? `<p class="full"><b>Full attendance, ${count(W.full.length, 'PG')}:</b> ${esc(W.full.map(p => p.name).sort().join(', '))}</p>` : ''}</div></div>
@@ -892,7 +944,7 @@ function vBoard() {
   <h2 class="gap">How the points were won</h2>${vLedger(M.contests, M.total)}${end || trial(k) ? '' : '<p class="note">Three more contests are decided at the end of the month: the average talk mark, the tests and attendance.</p>'}` : ''}
   ${isHead() ? vFinish(M, k) : ''}`;
 }
-const vHouses = () => `<ul class="houses">${TK.map(t => `<li class="t${t}"><span>${t}</span><b>${house(t)}</b><small>${TEAMS[t].motto}</small></li>`).join('')}</ul>`;
+const vHouses = () => `<ul class="houses">${TK.map(t => `<li class="t${t}">${badge(t)}<small>${TEAMS[t].motto}</small></li>`).join('')}</ul>`;
 function vFinish(M, k) {                                                                                   // faculty in-charge: the month is confirmed once everything is in
   if (M.state === 'confirmed') return `<section class="box"><h2>${monthName(k)} is confirmed</h2><p>By ${esc(M.by)}, ${when(M.at)}. If something is entered later, this result stays, and the overview asks whether to take it in.</p><div class="acts">${sure('Open the month again', 'unconfirm', { id: k }, 'Open it again?')}</div></section>`;
   if (!M.contests.length || trial(k)) return '';
@@ -904,15 +956,15 @@ function vYear(B, mids) {
   const o = order(B.year), L = leaders(B.year), last = B.months[U.year + '-12'], over = last && last.state === 'confirmed', shown = mids.filter(m => m.slice(0, 4) === U.year && B.months[m].contests.length);
   const best = over ? last.best : U.D ? BATCHES.flatMap(y => people(U.year).filter(p => p.year === y && p.rank === 1).map(p => ({ name: p.name, team: p.team, year: y, v: r1(p.total) }))) : [];
   const T = shown.flatMap(m => B.months[m].prizes.talk), top = Math.max(0, ...T.map(x => x.v)), sem = T.filter(x => x.v === top && top > 0), any = Object.values(B.year).some(Boolean), behind = o.find(t => B.year[t] < B.year[o[0]]);
-  return `<div class="top"><div><h1>${!any ? `${U.year} is still open` : over ? `${list(L.map(house))} ${L.length > 1 ? 'share' : 'wins'} ${U.year}` : L.length > 1 ? `${list(L.map(house))} are level in ${U.year}` : `${house(L[0])} leads ${U.year}`}</h1><p class="lead">${any ? `${B.year[o[0]]} points${behind ? `, ${B.year[o[0]] - B.year[behind]} ahead of ${house(behind)}` : ''}. All months are added up.` : 'All months are added up here.'}</p></div>${over ? vPodium(o, B.year, 1) : vBars(o, B.year)}<div>
-  ${shown.length ? `<h2>Team of the month</h2><ol class="twelve">${shown.map(m => `<li><small>${monthName(m).slice(0, 3)}</small>${leaders(B.months[m].total).map(t => `<span class="k${t}${B.months[m].state === 'confirmed' ? '' : ' soon'}">${t}</span>`).join('')}</li>`).join('')}</ol>` : ''}</div></div>
+  return `<div class="top"><div><h1>${!any ? `${U.year} is still open` : over ? `${list(L.map(house))} ${L.length > 1 ? 'share' : 'wins'} ${U.year}` : L.length > 1 ? `${list(L.map(house))} are level in ${U.year}` : `${house(L[0])} leads ${U.year}`}</h1><p class="lead">${any ? `${B.year[o[0]]} points${behind ? `, ${B.year[o[0]] - B.year[behind]} ahead of ${TEAMS[behind].name}` : ''}. All months are added up.` : 'All months are added up here.'}</p></div>${over ? vPodium(o, B.year, 1) : vBars(o, B.year)}<div>
+  ${shown.length ? `<h2>Team of the month</h2><ol class="twelve">${shown.map(m => `<li><small>${monthName(m).slice(0, 3)}</small>${leaders(B.months[m].total).map(t => `<span class="k${B.months[m].state === 'confirmed' ? '' : ' soon'}" role="img" aria-label="Group ${t}">${crest(t)}</span>`).join('')}</li>`).join('')}</ol>` : ''}</div></div>
   ${best.length || sem.length ? `<h2 class="gap">${over ? 'PGs of the year' : 'Highest so far'}</h2>${over || !best.length ? '' : '<p class="note">The three names of the batches are shown only to the professors until December is confirmed.</p>'}<ul class="prizes">${best.map(p => `<li>${chip(p.team)}<small>${yearOf(p.year)}</small><b>${esc(p.name)}</b><span>${score1(p.v)} out of 100</span></li>`).join('')}${sem.map(x => `<li>${chip(x.team)}<small>Best seminar</small><b>${esc(x.name)}</b><span>${esc(x.topic)}, ${Math.round(x.v)} out of 100</span></li>`).join('')}</ul>` : ''}`;
 }
 /* The scoreboard while a contest is running */
 function vLive(L) {
   const sc = L.score || {}, max = Math.max(0, ...TK.map(t => sc[t] || 0));
   return `<section class="live"><div class="ph"><h2>${esc(L.format)}${L.title ? `: ${esc(L.title)}` : ''}</h2><p>${L.state === 'closed' ? 'Final score' : 'Marks so far'}</p></div>
-  <div class="tiles">${TK.map(t => `<div class="tile t${t}"><span>${t}</span><em>${TEAMS[t].name}</em><b>${sc[t] == null ? '' : sc[t]}</b><small>${L.points && L.state === 'closed' ? `${L.points[t]} points for the table` : sc[t] != null && sc[t] === max && max > 0 ? 'Leading' : '&nbsp;'}</small></div>`).join('')}</div></section>`;
+  <div class="tiles">${TK.map(t => `<div class="tile t${t}">${badge(t)}<b>${sc[t] == null ? '' : sc[t]}</b><small>${L.points && L.state === 'closed' ? `${L.points[t]} points for the table` : sc[t] != null && sc[t] === max && max > 0 ? 'Leading' : '&nbsp;'}</small></div>`).join('')}</div></section>`;
 }
 
 /* ---------- the class of a day: PG in-charge, or the faculty in-charge ---------- */
@@ -949,7 +1001,7 @@ function vRoll(d, lock) {
   const r = roll(d), group = (h, a) => a.length ? `<div><h3>${h}</h3>${a.map(p => { const st = { A: 'Absent', L: 'Leave' }[d.st[p.id]] || ''; return `<button type="button" class="${st}" id="n${p.id}" data-do="att" data-id="${p.id}" aria-label="${esc(p.name)}, ${st || 'present'}">${esc(p.name)}${st ? `<small>${st}</small>` : ''}</button>`; }).join('')}</div>` : '', on = everyone().filter(p => d.st[p.id] !== '.');
   const says = [r.out.length ? `Absent: ${names(r.out)}.` : '', r.leave.length ? `On leave or duty: ${names(r.leave)}.` : ''].filter(Boolean).join(' ');
   return `<section><h2>Attendance <span>${r.here} of ${r.exp} present</span></h2>
-  ${lock ? `<p>${says || 'Everyone was present.'}</p>` : `<p>Tap everyone who has not signed the sheet. Tap twice for leave or duty on this day.</p><div class="names">${TK.map(t => group(`${chip(t)}${TEAMS[t].name}`, on.filter(p => p.team === t))).join('')}${group('No team', on.filter(p => !p.team))}</div>`}
+  ${lock ? `<p>${says || 'Everyone was present.'}</p>` : `<p>Tap everyone who has not signed the sheet. Tap twice for leave or duty on this day.</p><div class="names">${TK.map(t => group(`${chip(t)}${house(t)}`, on.filter(p => p.team === t))).join('')}${group('No team', on.filter(p => !p.team))}</div>`}
   ${r.off.length ? `<p class="note">Not expected, on DRP: ${names(r.off)}.</p>` : ''}</section>`;
 }
 /* Leave that came up later: for this day and the days after it. An absence that was already entered turns into leave. */
@@ -985,13 +1037,13 @@ const otherWay = d => d.kind === 'form' ? `<div class="acts">${btn(d.how === 'fo
 function vTeamMarks(d, lock) {
   const sc = d.score || {}, all = TK.every(t => sc[t] != null), pts = all ? placePoints(sc, U.R) : null, none = TK.every(t => sc[t] == null), P = U.R.places;
   return `<div class="ph"><h2>Final marks of each team</h2></div>${d.kind !== 'talk' ? '' : lock ? (d.what ? `<p>${esc(d.what)}</p>` : '') : `<label class="field">Name of the activity (optional)<input id="what" maxlength="40" placeholder="Such as Spotters" autocomplete="off" value="${esc(d.what || '')}"></label>`}${lock ? '' : `<p>Type the marks as they were given. Any scoring system works, also minus marks. The highest gets ${count(P[0], 'point')} for the team table, then ${P[1]}, ${P[2]} and ${P[3]}.</p>`}
-  <div class="tiles">${TK.map(t => `<div class="tile t${t}"><span>${t}</span><em>${TEAMS[t].name}</em>${lock ? `<b>${sc[t] == null ? '' : sc[t]}</b>` : `<input class="tm" id="m${t}" data-t="${t}" inputmode="${S.minus === d.id ? 'text' : 'decimal'}" enterkeyhint="next" maxlength="7" placeholder="Marks" autocomplete="off" aria-label="Final marks of ${house(t)}" value="${sc[t] == null ? '' : sc[t]}">`}<small id="p${t}">${pts ? count(pts[t], 'point') : '&nbsp;'}</small></div>`).join('')}</div>
+  <div class="tiles">${TK.map(t => `<div class="tile t${t}">${badge(t)}${lock ? `<b>${sc[t] == null ? '' : sc[t]}</b>` : `<input class="tm" id="m${t}" data-t="${t}" inputmode="${S.minus === d.id ? 'text' : 'decimal'}" enterkeyhint="next" maxlength="7" placeholder="Marks" autocomplete="off" aria-label="Final marks of ${house(t)}" value="${sc[t] == null ? '' : sc[t]}">`}<small id="p${t}">${pts ? count(pts[t], 'point') : '&nbsp;'}</small></div>`).join('')}</div>
   ${lock || S.minus === d.id ? '' : `<div class="acts">${btn('A team has minus marks', 'minus', {}, 'plain')}</div>`}${lock || !none ? '' : otherWay(d)}${lock || isPlay(d) ? '' : `<div class="acts">${btn('No team marks on this day', 'noExtra', {}, 'plain')}</div>`}`;
 }
 function vFormMarks(d, lock) {                                                                             // the weekly quiz on a Google Form: nothing to enter
   const sc = d.score, pts = sc && TK.every(t => sc[t] != null) ? placePoints(sc, U.R) : null;
   return `<div class="ph"><h2>${sc ? 'Average of each team' : 'Marks of each team'}</h2></div><p>${sc ? 'From the results of the quiz.' : 'These come from the results of the Google Form. There is nothing to enter here.'}</p>
-  ${sc ? `<div class="tiles">${TK.map(t => `<div class="tile t${t}"><span>${t}</span><em>${TEAMS[t].name}</em><b>${sc[t] == null ? '' : `${Math.round(sc[t])}%`}</b><small>${pts ? count(pts[t], 'point') : '&nbsp;'}</small></div>`).join('')}</div>` : ''}${lock || sc ? '' : otherWay(d)}`;
+  ${sc ? `<div class="tiles">${TK.map(t => `<div class="tile t${t}">${badge(t)}<b>${sc[t] == null ? '' : `${Math.round(sc[t])}%`}</b><small>${pts ? count(pts[t], 'point') : '&nbsp;'}</small></div>`).join('')}</div>` : ''}${lock || sc ? '' : otherWay(d)}`;
 }
 
 /* ---------- a PG's own page ---------- */
