@@ -26,7 +26,7 @@ header>*,main>*{max-width:1120px;margin-inline:auto}
 header{background:var(--band);color:#fff;padding-block:13px}
 header p{margin:0 auto;max-width:1120px;display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline;justify-content:space-between}
 header p b{font-size:20px;font-weight:800;letter-spacing:-.02em}
-header p span{font-size:14px;color:#c3cfe4}
+header p span{font-size:14px;color:#c3cfe4}#out{margin-left:14px;min-height:36px;padding:4px 14px;border:1.5px solid #7f93b8;border-radius:8px;background:none;color:#fff;font-size:14px;font-weight:600}#out:hover{background:#ffffff1f}#out:focus-visible{outline:3px solid #ffd977;outline-offset:2px}.dots{-webkit-text-security:disc}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button:disabled{cursor:default}
 :focus-visible{outline:3px solid light-dark(#2f74d0,#8fc0ff);outline-offset:2px}
@@ -265,7 +265,7 @@ select{min-height:46px;width:auto;max-width:100%;padding:8px 34px 8px 12px;font-
 <rect x="43" y="65" width="14" height="20" fill="#E6EAEE"/>
 <path d="M50 78V54M45.5 58L50 52L54.5 58" fill="none" stroke="#5A1626" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </svg>
-<header><p><b>PG Academic Scores</b><span id="me"></span></p><p id="net" role="status"></p></header>
+<header><p><b>PG Academic Scores</b><span><span id="me"></span><button type="button" id="out" data-do="logout" hidden>Log out</button></span></p><p id="net" role="status"></p></header>
 <main><nav id="tabs" aria-label="Pages" hidden></nav><div id="home"></div><div id="page"></div></main>
 <dialog id="ask" aria-labelledby="askh"></dialog>
 <div id="paper"></div>
@@ -278,7 +278,7 @@ select{min-height:46px;width:auto;max-width:100%;padding:8px 34px 8px 12px;font-
    D = { today, pgs:[{id,name,year,team}], sessions:[{id,date,kind,format,title,talks:[{id,date,until,topic,pg,chair,co}]}],
          days:{id:{state,st:'PPAL.',score:{A..D}}}, tests:[{id,on,date,kind,topic,outOf,v:[]}], marks:{talkId:[{by,items,note}]}, months:{'2027-01':{...}} }
    In st, one letter for each PG in the order of pgs: P present, A absent, L leave or duty, . not expected (DRP or not yet joined).
-   In v, a number, 'Q' for the PG's own questions, 'A' absent from the theory exam, '' no answer. */
+   In v, a number, 'Q' for the PG's own questions, 'A' absent from the theory exam, 'L' on leave, '' no answer. */
 const TK = ['A', 'B', 'C', 'D'];
 const TEAMS = {
   A: { name: 'Spectra', motto: 'See beyond the visible' },
@@ -322,7 +322,8 @@ const leaders = total => { const top = Math.max(...TK.map(t => total[t])); retur
 
 /* A talk counts once everyone who was asked has marked it, or once the days for marking are over. */
 const openTill = (t, R) => t.until || plusDays(t.date, R.markDays);
-const allMarked = (t, marks) => [t.chair, t.co].every(k => !k || (marks || []).some(x => x.by === k));
+const facultyOf = t => [t.chair, t.co, ...(t.more || [])].filter(Boolean);             // chair and co-chair, and any further name that shares one of these places
+const allMarked = (t, marks) => facultyOf(t).every(k => (marks || []).some(x => x.by === k));
 const settled = (t, marks, today, R) => (marks || []).length > 0 && (openTill(t, R) < today || allMarked(t, marks));
 const isClass = s => !['holiday', 'off', 'exam'].includes(s.kind);
 const isPlay = s => ['marks', 'form'].includes(s.kind);                               // a contest of the four teams: marks typed at the end, or a quiz answered in a Google Form
@@ -332,17 +333,36 @@ const daysIn = d => Math.round((Date.parse(d.to) - Date.parse(d.from)) / 864e5) 
 const dutyAt = (list, day) => list.filter(d => d.from <= day && day <= d.to).sort((a, b) => daysIn(a) - daysIn(b))[0] || null;
 const turnOf = (list, d) => list.find(x => x !== d && x.from <= d.from && d.to <= x.to && daysIn(x) > daysIn(d)) || null;     // the turn in which these days lie, or null: this is a turn itself
 const lastEntry = (day, R) => `${day} ${R.lastEntry}:00`;                              // until then the PG in-charge can enter and correct the class of the day
+const EXAM_AHEAD = 21;                                                               // days before a theory exam from which the final years on leave are named
 const lessons = list => list.filter(s => isClass(s) && s.kind !== 'visit');
 
 /* The MCQ test on a talk ("T5") or on a class without a talk ("2027-01-05m"), and the theory exam ("2027-01-29x"). The weekly quiz is answered in the class itself, every other test in the ten minutes before the next class.
+   The marks belong to the day of the class (day), also when the results come later. next = the class before which the questions are answered.
    due = results are expected without asking: after each talk and each weekly quiz, unless no MCQs were held. */
 const clock = (d, plus) => { const m = (isFriday(d) ? 450 : 480) + plus; return `${d} ${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00`; };
-const testIds = s => s.kind === 'exam' ? [s.id] : isClass(s) && s.kind !== 'visit' ? [...(s.talks || []).map(t => t.id), ...(s.kind === 'talk' ? [] : [s.id + 'm'])] : [];
+/* Two or more PGs with one talk: a row for each of them in the schedule, on the same day and with the same topic. They have one test, under the first of them, and none of them is counted in it. */
+const sameTalk = (s, t) => { const k = x => String(x.topic || '').trim().toLowerCase().replace(/\s+/g, ' '); return k(t) ? s.talks.filter(x => k(x) === k(t)) : [t]; };
+const testIds = s => s.kind === 'exam' ? [s.id] : isClass(s) && s.kind !== 'visit' ? [...(s.talks || []).filter(t => sameTalk(s, t)[0] === t).map(t => t.id), ...(s.kind === 'talk' ? [] : [s.id + 'm'])] : [];
 function testPlan(list, id, R) {
-  const s = list.find(x => testIds(x).includes(id)); if (!s) return null;
-  if (s.kind === 'exam') return { id, topic: 'Theory exam', format: s.format, date: s.date, pg: '', host: '', exam: true, quiz: false, day: s.id, start: '', end: '', none: false, due: false };
-  const t = (s.talks || []).find(x => x.id === id), quiz = !t && s.kind === 'form', on = quiz ? s : lessons(list).find(x => x.date > s.date), none = !!(t || s).none;
-  return { id, topic: t ? t.topic : s.title, format: t ? 'PG talk' : s.format, date: s.date, pg: t ? t.pg : '', host: t ? '' : s.host || '', exam: false, quiz, day: on ? on.id : '', start: on ? clock(on.date, quiz ? 0 : -R.testMinutes) : '', end: on ? clock(on.date, quiz ? 30 : 0) : '', none, due: !none && !!(t || quiz) };
+  const s = list.find(x => testIds(x).includes(id) || (isClass(x) && (x.talks || []).some(t => t.id === id))); if (!s) return null;
+  if (s.kind === 'exam') return { id, topic: 'Theory exam', format: s.format, date: s.date, pg: '', makers: [], host: '', exam: true, quiz: false, day: s.id, next: '', start: '', end: '', none: false, due: false };
+  const all = (s.talks || []).filter(x => x.id === id).flatMap(x => sameTalk(s, x)), t = all[0], quiz = !t && s.kind === 'form', on = quiz ? s : lessons(list).find(x => x.date > s.date), none = !!(t || s).none;
+  return { id: t ? t.id : id, topic: t ? t.topic : s.title, format: t ? 'PG talk' : s.format, date: s.date, pg: t ? t.pg : '', makers: [...new Set(all.map(x => x.pg).filter(Boolean))], host: t ? '' : s.host || '', exam: false, quiz, day: s.id, next: on ? on.id : '', start: on ? clock(on.date, quiz ? 0 : -R.testMinutes) : '', end: on ? clock(on.date, quiz ? 30 : 0) : '', none, due: !none && !!(t || quiz) };
+}
+
+/* Nobody loses anything by a test that was held while the PG was on leave, duty or DRP: on the day of the class, or on the morning of the answers. */
+const excused = (D, t, i) => (t.off || '').charAt(i) === 'L' || [t.on, t.next].some(id => id && D.days[id] && 'L.'.includes(D.days[id].st[i]));
+
+/* "Only this team today": a session in which one team has its turn. The four are compared once each of them has had its turn, and the contest belongs to the day of the last one. */
+const turnName = (s, d) => isPlay(s) ? s.format : (d && d.what) || 'Team activity';
+function rounds(D) {
+  const all = [];
+  for (const s of D.sessions) {
+    const d = D.days[s.id]; if (!isClass(s) || !d || d.state !== 'closed' || !d.only || !d.score || d.score[d.only] == null) continue;
+    const label = turnName(s, d), key = label.toLowerCase(); let r = all.find(x => x.key === key && !x.on[d.only]); if (!r) all.push(r = { key, label, on: {}, score: {} });
+    r.on[d.only] = s.id; r.score[d.only] = d.score[d.only]; r.date = s.date; r.full = TK.every(t => r.on[t]);
+  }
+  return all;
 }
 
 /* Every PG over a period: the four parts, the score out of 100 and the place in the batch. */
@@ -355,7 +375,7 @@ function scorePeople(D, from, to, R) {
     if (!inside(s.date)) continue;
     const d = D.days[s.id];
     if (d && d.state === 'closed' && isClass(s)) {                                    // a class that was cancelled later counts for nobody
-      const pts = d.score ? placePoints(d.score, R) : null;
+      const pts = d.score && !d.only ? placePoints(d.score, R) : null;
       classes++;
       P.forEach((p, i) => {
         const c = d.st[i];
@@ -371,9 +391,12 @@ function scorePeople(D, from, to, R) {
       if (p && settled(t, m, D.today, R)) p.talks.push({ id: t.id, date: s.date, topic: t.topic, score: talkScore(m), n: m.length });
     }
   }
+  for (const r of rounds(D).filter(r => r.full && inside(r.date))) {                    // counts for those who were there on the day of their own team
+    const pts = placePoints(r.score, R); P.forEach((p, i) => { const c = p.team && D.days[r.on[p.team]].st[i]; if (c === 'P' || c === 'A') p.points.push(c === 'P' ? pts[p.team] : 0); });
+  }
   for (const t of D.tests) {
     if (!inside(t.date)) continue;
-    const d = D.days[t.on];
+    const over = (D.days[t.on] || {}).state === 'closed';
     P.forEach((p, i) => {
       const v = t.v[i], base = { id: t.id, date: t.date, topic: t.topic };
       if (t.kind === 'theory') {                                                      // compulsory for final years; others may write it, but it does not count for them
@@ -381,10 +404,9 @@ function scorePeople(D, from, to, R) {
         else if (v === 'A' && p.year === 'Final') p.tests.push({ ...base, theory: true, v: 0, missed: true });
         return;
       }
-      const c = d && d.state === 'closed' && held[t.on] ? d.st[i] : '';
-      if (v === 'Q' || (c !== 'P' && c !== 'A')) return;                              // own questions, leave, duty and DRP are not counted
-      const ok = c === 'P' && typeof v === 'number';
-      p.tests.push({ ...base, v: ok ? 100 * v / t.outOf : 0, missed: !ok });
+      if (v === 'Q' || v === 'L' || !held[t.on]) return;                              // own questions, leave written into the sheet, and a class that was cancelled later
+      if (typeof v === 'number') p.tests.push({ ...base, v: 100 * v / t.outOf });     // whoever answered gets the marks: present, absent, on leave or on DRP
+      else if (over && !excused(D, t, i)) p.tests.push({ ...base, v: 0, missed: true });
     });
   }
   for (const p of P) {
@@ -419,7 +441,7 @@ function scorePeople(D, from, to, R) {
 function monthTable(D, mid, own, R) {
   const all = D.sessions.filter(s => s.date.slice(0, 7) === mid && isClass(s));
   const closed = all.filter(s => (D.days[s.id] || {}).state === 'closed'), P = scorePeople(D, mid + '-01', mid + '-31', R);
-  const contests = closed.filter(s => D.days[s.id].score).map(s => ({ label: s.kind === 'talk' ? D.days[s.id].what || 'Team activity' : s.format, date: s.date, points: placePoints(D.days[s.id].score, R) }));
+  const contests = [...closed.filter(s => D.days[s.id].score && !D.days[s.id].only).map(s => ({ label: turnName(s, D.days[s.id]), date: s.date, points: placePoints(D.days[s.id].score, R) })), ...rounds(D).filter(r => r.full && r.date.slice(0, 7) === mid).map(r => ({ label: r.label, date: r.date, points: placePoints(r.score, R) }))].sort((a, b) => a.date.localeCompare(b.date));
   const talk = each(t => mean(P.filter(p => p.team === t).flatMap(p => p.talks.map(x => x.score))));
   const ids = [...new Set(P.flatMap(p => p.tests.filter(x => !x.theory).map(x => x.id)))];
   const diff = each(() => []);
@@ -678,14 +700,14 @@ function readResults(tables, pgs, near) {
   return { rows, outOf, noKey, qs, open, day: Object.keys(d).sort((a, b) => d[b] - d[a])[0] || '' };
 }
 /* One mark for each PG. The first answer counts; what came after the end of the test does not, unless the person who saves it wants it.
-   own = the presenter, ids = names cleared up by hand, keys = correct answers tapped by hand: { question: answer }, '' nobody was right, null not a question. */
+   own = the presenter or presenters, ids = names cleared up by hand, keys = correct answers tapped by hand: { question: answer }, '' nobody was right, null not a question. */
 function countResults(R, { own, start, end, ids = {}, keys = {}, late } = {}) {
   const got = {}, twice = [], after = [], ask = [], plus = (t, n) => new Date(Date.parse(t.replace(' ', 'T') + 'Z') + n * 60000).toISOString().slice(0, 16).replace('T', ' '), set = R.qs.filter(q => keys[q.c] != null);
   const a = start ? plus(start.slice(0, 16), -30) : '', b = end ? plus(end.slice(0, 16), 5) : '', timed = !!a && R.rows.filter(x => x.t >= a && x.t <= b).length * 2 > R.rows.length; let self = false;
   const list = R.rows.map((x, i) => ({ ...x, i, id: ids[i] != null ? ids[i] : x.sure ? x.id : null, near: x.id })).sort((x, y) => (x.t || '').localeCompare(y.t || '') || x.i - y.i);
   for (const x of list) {
     if (x.id === null) { ask.push(x); continue; }
-    if (!x.id) continue; if (x.id === own) { self = true; continue; }
+    if (!x.id) continue; if ([].concat(own || []).includes(x.id)) { self = true; continue; }
     const v = R.noKey ? set.filter(q => x.a[q.c] !== '' && x.a[q.c] === keys[q.c]).length : x.v; if (v == null) continue;
     if (x.id in got) twice.push(x.id); else if (timed && x.t > b) { after.push(x.id); if (late) got[x.id] = v; } else got[x.id] = v;
   }
@@ -720,7 +742,11 @@ const bare = n => n.replace(/^dr(\.\s*|\s+)/i, '').toLowerCase(), byName = (a, b
 const found = (l, q) => { const x = /^\s*dr\.?\s*$/i.test(q) ? '' : bare(q.trim()); return l.filter(p => bare(p.name).includes(x)).sort(byName); };
 
 /* ---------- the private link, and what this phone remembers ---------- */
-const box = { get(k) { try { return JSON.parse(localStorage.getItem('pg-scores ' + k)); } catch (e) { return null; } }, set(k, v) { try { if (v == null) localStorage.removeItem('pg-scores ' + k); else localStorage.setItem('pg-scores ' + k, JSON.stringify(v)); } catch (e) { /* no storage */ } } };
+/* A computer in the department is used by many people. So it keeps no PIN, no marks and no page: only the link and the chosen name, and the PIN is asked at every opening. */
+const DESK = matchMedia('(pointer: fine)').matches && !/Android|iPhone|iPod|iPad|Mobile/i.test(navigator.userAgent), DEVICE = DESK ? 'computer' : 'phone';
+const noPass = k => { const [a, b, c] = String(k).split('~'); return c || (b && !/^[A-Za-z0-9]{24}$/.test(b)) ? a + '~' + b : a; };                                        // key, key~pass (faculty in-charge) or key~name~pass (a link for many)
+const forDesk = (k, v) => k === 'link' ? v && { ...v, key: noPass(v.key), pin: 1 } : ['last', 'day', 'drafts'].includes(k) ? null : v;
+const box = { get(k) { try { return JSON.parse(localStorage.getItem('pg-scores ' + k)); } catch (e) { return null; } }, set(k, v) { if (DESK) v = forDesk(k, v); try { if (v == null) localStorage.removeItem('pg-scores ' + k); else localStorage.setItem('pg-scores ' + k, JSON.stringify(v)); } catch (e) { /* no storage */ } } };
 let LINK = null, U = null, LOADED = 0, SKEW = 0;
 const readLink = h => { const m = /^#?([A-Za-z0-9]{20,40})(?:\.([\w-]{20,}))?$/.exec(h || ''); return m ? { key: m[1], app: m[2] || '' } : null; };
 const inGoogle = () => typeof google !== 'undefined' && google.script && google.script.run;
@@ -770,14 +796,14 @@ async function flush() {
 }
 function light() {
   const n = $('#net'); if (!n) return;
-  n.textContent = Q.length ? (tries || OFF ? `${count(Q.length, 'entry', 'entries')} not sent yet. Kept on this phone, trying again.` : 'Saving') : OFF ? 'No connection. Shown as last opened on this phone.' : n.dataset.used ? 'Saved' : ''; if (Q.length) n.dataset.used = 1;
+  n.textContent = Q.length ? (tries || OFF ? `${count(Q.length, 'entry', 'entries')} not sent yet. Kept on this ${DEVICE}, trying again.` : 'Saving') : OFF ? `No connection. Shown as last opened on this ${DEVICE}.` : n.dataset.used ? 'Saved' : ''; if (Q.length) n.dataset.used = 1;
   n.className = OFF || (tries && Q.length) ? 'late' : '';
 }
 const AFTER = {}, REFUSED = {};
 async function refresh(quiet) {
   const t0 = Date.now(), k = LINK.key; clearTimeout(refresh.t);
   try {
-    const u = await ask('open'); if (LINK.key !== k) return false; U = u; LOADED = Date.now(); OFF = 0; overlay(t0); stale(); keepLast(); if (S.auto) { S.tab = firstTab(tabs()); S.day = ''; }      // nothing was tapped yet: the page of the day comes first
+    const u = await ask('open'); if (LINK.key !== k) return false; U = u; if (DESK && (u.me.own || u.me.common || ['names', 'pin', 'board'].includes(u.me.role))) box.set('link', LINK); LOADED = Date.now(); OFF = 0; overlay(t0); stale(); keepLast(); if (S.auto) { S.tab = firstTab(tabs()); S.day = ''; }      // nothing was tapped yet: the page of the day comes first
     if (S.tab === 'class') { const id = dayNow(); if (DAYS[id] && !waitingFor('day ' + id)) await loadDay(id); }
     if (!quiet || !busyHere()) draw(); if (Q.length) flush(); light(); return true;
   } catch (e) {
@@ -806,32 +832,34 @@ const sessions = () => U.D ? U.D.sessions : [];
 const months = () => [...new Set(sessions().map(s => s.date.slice(0, 7)))];
 function talks() {
   if (U.me.role === 'sr') return U.talks.map(t => ({ ...t, n: t.given, mine: t.marks.find(m => m.by === U.me.id) }));
-  return kept('talks', () => sessions().flatMap(s => (s.talks || []).map(t => { const p = PG(t.pg), marks = U.D.marks[t.id] || []; return { ...t, name: p.name, year: p.year, team: p.team, with: staffName(t.chair === U.me.id ? t.co : t.chair), marks, n: (U.given[t.id] || []).length, mine: marks.find(m => m.by === U.me.id) }; })));
+  return kept('talks', () => sessions().flatMap(s => (s.talks || []).map(t => { const p = PG(t.pg), marks = U.D.marks[t.id] || []; return { ...t, name: p.name, year: p.year, team: p.team, with: list(facultyOf(t).filter(k => k !== U.me.id).map(staffName)), marks, n: (U.given[t.id] || []).length, mine: marks.find(m => m.by === U.me.id) }; })));
 }
 const classTime = d => D(d).getDay() === 5 ? '7:30 to 8:00 AM' : '8:00 to 8:30 AM';
+const scores = d => d.only ? `Only ${TEAMS[d.only].name}: ${d.score[d.only]}` : order(d.score).map(t => `${TEAMS[t].name} ${d.score[t] == null ? 'no mark' : d.score[t]}`).join(', ');
 const topics = s => s.talks.map(t => typeof t === 'string' ? t : t.topic).join(' and ');
 const classTitle = s => s.talks && s.talks.length ? topics(s) + (s.kind === 'talk' ? '' : `, then ${s.format}: ${s.title}`) : s.kind === 'visit' ? `${s.format}: ${s.title.charAt(0).toLowerCase() + s.title.slice(1)}` : `${s.format}: ${s.title}`;
 
-/* ---------- the one link of all professors and SRs: who holds this phone? ---------- */
-const vNames = () => `<h1>Please choose your name</h1><p class="lead">Only once. This phone then remembers it.</p>
+/* ---------- the two links that many people share, one for professors, one for SRs and fellows: who holds this phone? ---------- */
+const vNames = () => `<h1>Please choose your name</h1><p class="lead">For ${U.me.sr ? 'SRs and fellows' : 'professors'}. ${DESK ? 'Then enter your PIN. When you have finished, press "Log out" at the top.' : 'Only once. This phone then remembers it.'}</p>
   <div class="tools"><div class="pickers"><input id="qn" type="search" placeholder="Find your name" aria-label="Find your name" value="${esc(S.qn)}" autocomplete="off"></div></div><div id="nrow">${vNameRows()}</div>`;
-const vNameRows = () => { const l = found(U.names, S.qn); return l.length ? `<ul class="choose">${l.map(p => `<li>${btn(esc(p.name), 'iam', { id: p.id })}</li>`).join('')}</ul>` : '<p class="lead">This name is not in the list. Please ask the faculty in-charge to add it.</p>'; };
+const vNameRows = () => { const l = found(U.names, S.qn); return l.length ? `<ul class="choose">${l.map(p => `<li>${btn(esc(p.name), 'iam', { id: p.id })}</li>`).join('')}</ul>` : `<p class="lead">This name is not in the list. ${U.me.sr ? 'Professors have a link of their own.' : 'SRs and fellows have a link of their own.'} If you have the right link, please ask the faculty in-charge to add the name.</p>`; };
 
 /* The four digits that go with the name, so that nobody who has only the link can mark in another name. */
 function vPin() {
-  const m = U.me, box = (id, label) => `<label class="field">${label}<input id="${id}" type="password" inputmode="numeric" maxlength="4" autocomplete="off" value="${esc(S[id])}"></label>`;
+  const m = U.me, box = (id, label) => `<label class="field">${label}<input id="${id}" ${DESK ? 'type="text" class="dots"' : 'type="password"'} inputmode="numeric" maxlength="4" autocomplete="off" value="${esc(S[id])}"></label>`;
   return `<h1>${m.has ? 'Please enter your PIN' : 'Please choose a PIN'}</h1><p class="as">You are <b>${esc(m.name)}</b>. ${m.own ? '' : btn('Not you?', 'notMe', {}, 'plain')}</p>
-  <p class="lead">${m.has ? 'The four digits that you have chosen.' : m.own ? 'Four digits that only you know. Your link opens everything, so it does not open without them.' : 'Four digits that only you know, so that nobody else can give marks in your name.'} This phone then remembers them.</p>
+  <p class="lead">${m.has ? 'The four digits that you have chosen.' : m.own ? 'Four digits that only you know. Your link opens everything, so it does not open without them.' : 'Four digits that only you know, so that nobody else can give marks in your name.'} ${DESK ? 'On a computer they are asked every time this page is opened.' : 'This phone then remembers them.'}</p>
   <div class="pin">${box('pin1', m.has ? 'PIN' : 'New PIN')}${m.has ? '' : box('pin2', 'The same PIN again')}</div><div class="acts">${btn(m.has ? 'Open' : 'Save my PIN', 'pin', {}, 'main').replace('<button', '<button id="pinb"')}</div>
   ${m.has ? `<p class="note">If you have forgotten it, ${m.own ? 'another' : 'the'} faculty in-charge can reset it.</p>` : ''}`;
 }
 
 /* ---------- marking a talk ---------- */
 const talkOf = id => talks().find(t => t.id === id);
-const asked = t => t.chair === U.me.id || t.co === U.me.id;
+const asked = t => facultyOf(t).includes(U.me.id);
 const isOpen = t => t.date <= today() && today() <= openTill(t, U.R);
-const facultyOf = t => [t.chair, t.co].filter(Boolean);
-const reminder = (t, names) => `Good day. The marks for "${t.topic}" (${PG(t.pg).name}, ${shortDay(t.date)}) are open until ${shortDay(openTill(t, U.R))}. ${names.length ? list(names) + ', kindly' : 'Kindly'} open your link and mark the talk.${U.all ? `\n${U.all}` : ''}`;
+/* The link that fits: professors and SRs or fellows have different ones. */
+const linkFor = ids => { const sr = ids.map(id => (U.staff.find(p => p.id === id) || {}).role === 'sr'); return !U.all ? '' : !sr.includes(true) ? U.all : !sr.includes(false) ? U.allSr : `For professors: ${U.all}\nFor SRs and fellows: ${U.allSr}`; };
+const reminder = (t, ids, names = ids.map(staffName)) => `Good day. The marks for "${t.topic}" (${PG(t.pg).name}, ${shortDay(t.date)}) are open until ${shortDay(openTill(t, U.R))}. ${names.length ? list(names) + ', kindly' : 'Kindly'} open your link and mark the talk.${linkFor(ids) ? `\n${linkFor(ids)}` : ''}`;
 function draft(t) {
   const d = S.draft[t.id]; if (d) return d;
   const m = t.marks.find(x => x.by === U.me.id);
@@ -844,7 +872,7 @@ function vMark() {
   const h = due.length ? `${count(due.length, 'talk is', 'talks are')} waiting for your marks` : first.length ? (first.length > 1 ? 'The talks of today' : 'The talk of today') : rest.length ? 'Talks open for marks' : done.length ? 'No talk is waiting for your marks' : 'Mark talks';
   const card = t => `<li>${chip(t.team)}<div><h2>${esc(t.topic)}</h2><p>${trial(t.date) ? 'For trying the page, not counted<br>' : ''}${who(t)}<br>${longDay(t.date)}<br>Open until ${longDay(openTill(t, U.R))}</p></div>${btn(S.draft[t.id] && S.draft[t.id].items.some(x => x != null) ? 'Go on marking' : 'Mark this talk', 'talk', { id: t.id }, 'main')}</li>`;
   const row = (t, right) => `<tr><td><b>${esc(t.topic)}</b><small>${esc(t.name)}, ${shortDay(t.date)}</small></td>${right}</tr>`;
-  return `<h1>${h}</h1>${U.me.common ? `<p class="as">You mark as <b>${esc(U.me.name)}</b>. ${btn('Not you?', 'notMe', {}, 'plain')}</p>` : ''}<p class="lead">Five taps for each talk that you have heard. ${isHead() ? `The other professors and SRs can mark until ${count(U.R.markDays, 'day', 'days')} after the talk. For the faculty in-charge there is no time limit.` : `Marks can be given or changed until ${count(U.R.markDays, 'day', 'days')} after the talk.`}</p>
+  return `<h1>${h}</h1>${U.me.common ? `<p class="as">You mark as <b>${esc(U.me.name)}</b>. ${btn('Not you?', 'notMe', {}, 'plain')}</p>` : ''}<p class="lead">Five taps for each talk that you have heard. ${isHead() ? `The professors, SRs and fellows can mark until ${count(U.R.markDays, 'day', 'days')} after the talk. For the faculty in-charge there is no time limit.` : `Marks can be given or changed until ${count(U.R.markDays, 'day', 'days')} after the talk.`}</p>
   ${first.length ? `<ul class="todo">${first.map(card).join('')}</ul>` : ''}
   ${rest.length ? `<h2 class="gap">${first.length ? 'Other talks open for marks' : 'If you have heard them'}</h2><table class="marked"><tbody>${rest.map(t => row(t, `<td class="n">${btn('Mark', 'talk', { id: t.id }, 'line')}</td>`)).join('')}</tbody></table>` : ''}
   ${older.length ? `<h2 class="gap">An earlier talk</h2><p>${pickList('older', '', [['', 'Choose the talk'], ...older.map(t => [t.id, `${shortDay(t.date)}, ${t.name}: ${t.topic}`])], 'An earlier talk')}</p>` : ''}
@@ -950,7 +978,7 @@ function vFinish(M, k) {                                                        
   if (!M.contests.length || trial(k)) return '';
   const w = S.wait && S.wait.id === k ? S.wait : null;
   return `<section class="box"><h2>End of ${monthName(k)}</h2><p>With the three contests at the end of the month the result would now be:</p>${vLedger(M.end, M.endTotal)}
-  ${w ? `<p><b>${[w.wait ? count(w.wait, 'class is', 'classes are') + ' not closed' : '', w.talks ? count(w.talks, 'talk is', 'talks are') + ' not fully marked' : ''].filter(Boolean).join(', and ')}.</b> Confirm the month without them?</p><div class="acts">${btn('Confirm all the same', 'confirm', { id: k, force: 1 }, 'main')}${btn('Not yet', 'wait0', {}, 'line')}</div>` : `<p>Confirm it when every class is closed and every talk is marked. The prizes are then fixed.</p><div class="acts">${btn(`Confirm the results of ${monthName(k)}`, 'confirm', { id: k }, 'main')}</div>`}</section>`;
+  ${w ? `<p><b>${[w.wait ? count(w.wait, 'class is', 'classes are') + ' not closed' : '', w.talks ? count(w.talks, 'talk is', 'talks are') + ' not fully marked' : '', w.tests ? `the results of ${count(w.tests, 'test')} are missing` : ''].filter(Boolean).join(', and ').replace(/^t/, 'T')}.</b> Confirm the month without them?</p><div class="acts">${btn('Confirm all the same', 'confirm', { id: k, force: 1 }, 'main')}${btn('Not yet', 'wait0', {}, 'line')}</div>` : `<p>Confirm it when every class is closed, every talk is marked and the MCQ results are in. The prizes are then fixed.</p><div class="acts">${btn(`Confirm the results of ${monthName(k)}`, 'confirm', { id: k }, 'main')}</div>`}</section>`;
 }
 function vYear(B, mids) {
   const o = order(B.year), L = leaders(B.year), last = B.months[U.year + '-12'], over = last && last.state === 'confirmed', shown = mids.filter(m => m.slice(0, 4) === U.year && B.months[m].contests.length);
@@ -970,7 +998,7 @@ function vLive(L) {
 /* ---------- the class of a day: PG in-charge, or the faculty in-charge ---------- */
 const DAYS = {};
 const plays = d => contest(d, d), extra = d => !isPlay(d) && d.kind !== 'visit' && (plays(d) || S.extra === d.id);      // extra: team marks of an activity that was not planned
-const ready = d => !plays(d) || d.how === 'form' || !!(d.score && TK.every(t => d.score[t] != null));
+const ready = d => !plays(d) || d.how === 'form' || !!(d.score && TK.every(t => d.score[t] != null || (d.only && t !== d.only)));
 const everyone = () => kept('everyone', () => Object.values(pgsById()).sort((a, b) => a.name.localeCompare(b.name)));
 const roll = d => { const all = everyone(), is = c => all.filter(p => d.st[p.id] === c), out = is('A'), leave = is('L'), off = is('.'), exp = all.length - leave.length - off.length; return { out, leave, off, exp, here: exp - out.length }; };
 const names = a => esc(list(a.map(p => p.name)));
@@ -987,15 +1015,18 @@ function vClass() {
   if (!d) return `${top}<h1>Opening the class</h1><p class="lead">One moment.</p>`;
   if (d.error) return `${top}<h1>This class could not be opened</h1><p class="lead">${esc(d.error)}</p>${btn('Try again', 'reload', {}, 'main')}`;
   if (!isClass(d)) return `${top}<h1>${d.kind === 'exam' ? esc(d.title) : d.kind === 'holiday' ? `Holiday: ${esc(d.title)}` : 'No class on this day'}</h1><p class="lead">${longDay(d.date)}. Nothing to enter here.</p>`;
-  const closed = d.state === 'closed', lock = !!d.shut || closed, time = d.kind === 'visit' ? '' : `, ${classTime(d.date)}`;
+  const closed = d.state === 'closed', lock = !!d.shut || closed, later = closed && isHead() && !d.shut, adding = later && S.extra === d.id, time = d.kind === 'visit' ? '' : `, ${classTime(d.date)}`;
   const lead = `<p class="lead">${longDay(d.date)}${time}.${d.host ? ` Conducted by ${esc(d.host)}.` : ''}${isHead() ? ` PG in-charge: ${d.duty ? esc(PG(d.duty).name) : 'nobody yet'}.` : ''}${trial(d.date) ? ' <b>Trial: these entries disappear on 1 January.</b>' : ''}</p>`;
-  if (d.shut && d.date > today()) return `${top}<h1>${esc(classTitle(d))}</h1>${lead}<p>${esc(d.shut)}</p>${vLeave(d)}`;
-  return `${top}<h1>${esc(classTitle(d))}</h1>${lead}
+  if (d.shut && d.date > today()) return `${top}${vExamLeave()}<h1>${esc(classTitle(d))}</h1>${lead}<p>${esc(d.shut)}</p>${vLeave(d)}`;
+  return `${top}${vExamLeave()}<h1>${esc(classTitle(d))}</h1>${lead}
   ${d.shut && !closed ? `<p class="warn">${esc(d.shut)}</p>` : ''}
   <div class="class ${isPlay(d) || extra(d) ? 'two' : ''}">
-  ${isPlay(d) || extra(d) ? `<section class="play">${(d.how === 'form' ? vFormMarks : vTeamMarks)(d, lock)}</section>` : ''}
-  <div class="jobs">${vRoll(d, lock)}${lock || isPlay(d) || extra(d) || d.kind === 'visit' ? '' : `<section><h2>Team marks</h2><p>Was there an activity for the four teams that was not planned? Its marks can be added here.</p><div class="acts">${btn('Add team marks', 'extra', {}, 'line')}</div></section>`}${isHead() ? vWaiting(d) : ''}<section class="end" id="end">${vEnd(d)}</section>${vLeave(d)}</div></div>`;
+  ${isPlay(d) || extra(d) ? `<section class="play">${(d.how === 'form' ? vFormMarks : vTeamMarks)(d, lock && !adding)}</section>` : ''}
+  <div class="jobs">${vRoll(d, lock)}${(lock && !later) || isPlay(d) || extra(d) || d.kind === 'visit' ? '' : `<section><h2>Team marks</h2><p>Was there an activity for the teams that was not planned? Its marks can be added here${closed ? ', also now that the day is closed' : ''}.</p><div class="acts">${btn('Add team marks', 'extra', {}, 'line')}</div></section>`}${isHead() ? vWaiting(d) : ''}<section class="end" id="end">${vEnd(d)}</section>${vLeave(d)}</div></div>`;
 }
+/* For the PG in-charge: final years who are on leave on the day of a theory exam */
+const vExamLeave = () => (U.duty && U.duty.exams || []).map(x => `<aside class="warn"><b>${longDay(x.date)}, ${esc(x.title || 'theory exam')}: on leave are ${esc(offNames(x.off))}.</b> Please ask whether this is right, and tell the faculty in-charge.</aside>`).join('');
+const offNames = l => list(l.map(a => `${PG(a.pg).name} (${a.why === 'Leave' ? '' : a.why.toLowerCase() + ', '}${shortDay(a.from)}${a.to === a.from ? '' : ` to ${shortDay(a.to)}`})`));
 /* The signed sheet stays as it is. Here only the names that are missing on it are tapped. */
 function vRoll(d, lock) {
   const r = roll(d), group = (h, a) => a.length ? `<div><h3>${h}</h3>${a.map(p => { const st = { A: 'Absent', L: 'Leave' }[d.st[p.id]] || ''; return `<button type="button" class="${st}" id="n${p.id}" data-do="att" data-id="${p.id}" aria-label="${esc(p.name)}, ${st || 'present'}">${esc(p.name)}${st ? `<small>${st}</small>` : ''}</button>`; }).join('')}</div>` : '', on = everyone().filter(p => d.st[p.id] !== '.');
@@ -1020,13 +1051,13 @@ function vEnd(d) {
   const r = roll(d), closed = d.state === 'closed', share = (h, m, id) => `<h3>${h}</h3><pre id="${id}">${esc(m)}</pre><div class="acts">${wa(m)}${btn('Copy', 'copy', { text: m }, 'line')}</div>`;
   if (closed) return `<h2>The day is closed</h2><p>${d.by ? `${/^Closed by itself/.test(d.by) ? '' : 'Last entry: '}${esc(d.by)}, ${when(d.at)}.` : ''}</p>${share('Message for the PG group', dayText(d), 'wa')}${share(`Absentee list${isHead() ? '' : ' for the faculty in-charge'}`, absentText(d), 'wb')}${isHead() ? `<div class="acts">${sure('Open the day again', 'openDay', {}, 'Open it for corrections?')}</div>` : d.shut ? '' : `<p>Was something wrong? You can correct it until 11:55 PM today.</p><div class="acts">${btn('Correct an entry', 'openDay', {}, 'line')}</div>`}`;
   if (d.shut) return `<h2>Not closed</h2><p>${esc(d.shut)}</p>`;
-  if (S.closing === d.id && ready(d)) return `<h2>Close ${shortDay(d.date)}?</h2><p>${r.here} of ${r.exp} present.${r.out.length ? ` Absent: ${names(r.out)}.` : ' Nobody is marked absent.'}${d.score ? ` ${order(d.score).map(t => `${TEAMS[t].name} ${d.score[t]}`).join(', ')}.` : ''}${isHead() ? '' : ' You can still correct it until 11:55 PM today.'}</p><div class="acts">${btn('Yes, close the day', 'close', { ok: 1 }, 'main')}${btn('Not yet', 'close0', {}, 'line')}</div>`;
-  return `<h2>Finish</h2><p>${ready(d) ? 'Close the day when the absentees are tapped' + (plays(d) && d.how !== 'form' ? ' and the team marks are in.' : '.') : 'Type the marks of all four teams first.'}</p><div class="acts">${btn('Close the day', 'close', {}, 'main', !ready(d))}</div>`;
+  if (S.closing === d.id && ready(d)) return `<h2>Close ${shortDay(d.date)}?</h2><p>${r.here} of ${r.exp} present.${r.out.length ? ` Absent: ${names(r.out)}.` : ' Nobody is marked absent.'}${d.score ? ` ${scores(d)}.` : ''}${isHead() ? '' : ' You can still correct it until 11:55 PM today.'}</p><div class="acts">${btn('Yes, close the day', 'close', { ok: 1 }, 'main')}${btn('Not yet', 'close0', {}, 'line')}</div>`;
+  return `<h2>Finish</h2><p>${ready(d) ? 'Close the day when the absentees are tapped' + (plays(d) && d.how !== 'form' ? ' and the team marks are in.' : '.') : d.only ? `Type the marks of ${TEAMS[d.only].name} first.` : 'Type the marks of all four teams first.'}</p><div class="acts">${btn('Close the day', 'close', {}, 'main', !ready(d))}</div>`;
 }
 const wa = (t, cls = 'main', sent = '') => `<a class="${cls}" target="_blank" rel="noopener"${sent ? ` data-sent="${sent}"` : ''} href="https://wa.me/?text=${encodeURIComponent(t)}">Send in WhatsApp</a>`;
 function dayText(d) {
-  const r = roll(d), pts = d.score ? placePoints(d.score, U.R) : null, k = d.date.slice(0, 7), M = board().months[k], tie = t => 1 + TK.filter(u => d.score[u] > d.score[t]).length, unit = d.how === 'form' ? '%' : '';
-  return `*${trial(d.date) ? 'Trial, ' : ''}${longDay(d.date)}*\n${classTitle(d)}${pts && !isPlay(d) && d.kind === 'talk' ? `\n${d.what || 'Team activity'}` : ''}\nPresent: ${r.here} of ${r.exp}` + (pts ? '\n\n' + order(d.score).map(t => `${tie(t)}. ${house(t)}: ${d.score[t]}${unit} (${count(pts[t], 'point')})`).join('\n') : d.how === 'form' ? '\nThe team marks follow with the results of the quiz.' : '') + (M && M.contests.length ? `\n\n${monthName(k)} so far: ${order(M.total).map(t => `${TEAMS[t].name} ${M.total[t]}`).join(', ')}` : '');
+  const r = roll(d), pts = d.score && !d.only ? placePoints(d.score, U.R) : null, k = d.date.slice(0, 7), M = board().months[k], tie = t => 1 + TK.filter(u => d.score[u] > d.score[t]).length, unit = d.how === 'form' ? '%' : '';
+  return `*${trial(d.date) ? 'Trial, ' : ''}${longDay(d.date)}*\n${classTitle(d)}${pts && !isPlay(d) && d.kind === 'talk' ? `\n${d.what || 'Team activity'}` : ''}\nPresent: ${r.here} of ${r.exp}` + (pts ? '\n\n' + order(d.score).map(t => `${tie(t)}. ${house(t)}: ${d.score[t]}${unit} (${count(pts[t], 'point')})`).join('\n') : d.only && d.score ? `\n\n${turnName(d, d)}, only ${house(d.only)}: ${d.score[d.only]}\nThe four teams are compared once each has had its turn.` : d.how === 'form' ? '\nThe team marks follow with the results of the quiz.' : '') + (M && M.contests.length ? `\n\n${monthName(k)} so far: ${order(M.total).map(t => `${TEAMS[t].name} ${M.total[t]}`).join(', ')}` : '');
 }
 function absentText(d) {
   const r = roll(d), rows = (h, a) => a.length ? `\n\n${h}:\n${a.map((p, i) => `${i + 1}. ${p.name}${p.year ? ` (${yearOf(p.year).toLowerCase()})` : ''}`).join('\n')}` : '';
@@ -1035,10 +1066,10 @@ function absentText(d) {
 const otherWay = d => d.kind === 'form' ? `<div class="acts">${btn(d.how === 'form' ? 'Type the marks instead' : 'The quiz was held on a Google Form', 'how', { v: d.how === 'form' ? 'marks' : 'form' }, 'plain')}</div>` : '';
 /* Every activity has its own scoring, so only the final marks of the teams are typed. */
 function vTeamMarks(d, lock) {
-  const sc = d.score || {}, all = TK.every(t => sc[t] != null), pts = all ? placePoints(sc, U.R) : null, none = TK.every(t => sc[t] == null), P = U.R.places;
-  return `<div class="ph"><h2>Final marks of each team</h2></div>${d.kind !== 'talk' ? '' : lock ? (d.what ? `<p>${esc(d.what)}</p>` : '') : `<label class="field">Name of the activity (optional)<input id="what" maxlength="40" placeholder="Such as Spotters" autocomplete="off" value="${esc(d.what || '')}"></label>`}${lock ? '' : `<p>Type the marks as they were given. Any scoring system works, also minus marks. The highest gets ${count(P[0], 'point')} for the team table, then ${P[1]}, ${P[2]} and ${P[3]}.</p>`}
-  <div class="tiles">${TK.map(t => `<div class="tile t${t}">${badge(t)}${lock ? `<b>${sc[t] == null ? '' : sc[t]}</b>` : `<input class="tm" id="m${t}" data-t="${t}" inputmode="${S.minus === d.id ? 'text' : 'decimal'}" enterkeyhint="next" maxlength="7" placeholder="Marks" autocomplete="off" aria-label="Final marks of ${house(t)}" value="${sc[t] == null ? '' : sc[t]}">`}<small id="p${t}">${pts ? count(pts[t], 'point') : '&nbsp;'}</small></div>`).join('')}</div>
-  ${lock || S.minus === d.id ? '' : `<div class="acts">${btn('A team has minus marks', 'minus', {}, 'plain')}</div>`}${lock || !none ? '' : otherWay(d)}${lock || isPlay(d) ? '' : `<div class="acts">${btn('No team marks on this day', 'noExtra', {}, 'plain')}</div>`}`;
+  const sc = d.score || {}, all = !d.only && TK.every(t => sc[t] != null), pts = all ? placePoints(sc, U.R) : null, none = TK.every(t => sc[t] == null), P = U.R.places, shown = d.only ? [d.only] : TK, closed = d.state === 'closed' && !lock, before = (d.turns || []).filter(x => x[0] !== d.only), left = TK.filter(t => t !== d.only && !before.some(x => x[0] === t));
+  return `<div class="ph"><h2>${d.only ? `Final marks of ${TEAMS[d.only].name}` : 'Final marks of each team'}</h2></div>${d.kind !== 'talk' ? '' : lock ? (d.what ? `<p>${esc(d.what)}</p>` : '') : `<label class="field">Name of the activity (optional)<input id="what" maxlength="40" placeholder="Such as Spotters" autocomplete="off" value="${esc(d.what || '')}"></label>`}${d.only ? `<p>Only this team had its turn on this day. The four teams are compared once each of them has had its turn.${before.length ? ` Before: ${before.map(([t, v, day]) => `${TEAMS[t].name} ${v} on ${shortDay(day)}`).join(', ')}.` : ''}${left.length ? ` Still to come: ${list(left.map(t => TEAMS[t].name))}.` : ' With this team all four are complete.'}</p>` : lock ? '' : `<p>Type the marks as they were given. Any scoring system works, also minus marks. The highest gets ${count(P[0], 'point')} for the team table, then ${P[1]}, ${P[2]} and ${P[3]}.</p>`}
+  <div class="tiles${d.only ? ' single' : ''}">${shown.map(t => `<div class="tile t${t}">${badge(t)}${lock ? `<b>${sc[t] == null ? '' : sc[t]}</b>` : `<input class="tm" id="m${t}" data-t="${t}" inputmode="${S.minus === d.id ? 'text' : 'decimal'}" enterkeyhint="next" maxlength="7" placeholder="Marks" autocomplete="off" aria-label="Final marks of ${house(t)}" value="${sc[t] == null ? '' : sc[t]}">`}<small id="p${t}">${pts ? count(pts[t], 'point') : '&nbsp;'}</small></div>`).join('')}</div>
+  ${lock || S.minus === d.id ? '' : `<div class="acts">${btn('A team has minus marks', 'minus', {}, 'plain')}</div>`}${lock || !none || closed ? '' : otherWay(d)}${lock ? '' : d.only ? `<div class="acts">${btn('All four teams had marks', 'only', { t: '' }, 'plain')}</div>` : S.only === d.id ? `<div class="box"><h3>Which team had its turn?</h3><div class="acts">${TK.map(t => btn(house(t), 'only', { t }, 'line')).join('')}${btn('All four', 'onlyAsk', {}, 'plain')}</div></div>` : `<div class="acts">${btn('Only one team had its turn', 'onlyAsk', {}, 'plain')}</div>`}${closed ? `<div class="acts">${btn('Save the team marks', 'saveLate', {}, 'main', !d.score || !ready(d)).replace('<button', '<button id="lateb"')}</div>` : ''}${lock || isPlay(d) ? '' : `<div class="acts">${btn('No team marks on this day', 'noExtra', {}, 'plain')}</div>`}`;
 }
 function vFormMarks(d, lock) {                                                                             // the weekly quiz on a Google Form: nothing to enter
   const sc = d.score, pts = sc && TK.every(t => sc[t] != null) ? placePoints(sc, U.R) : null;
@@ -1056,13 +1087,14 @@ function vMine() {
 function vCards() {                                                                                        // the own talk and its MCQs, and the days in charge
   const c = [], t0 = today(), n = now(), card = (h, p, b) => c.push(`<li><div><h2>${h}</h2>${p}</div>${b}</li>`);
   for (const k of U.talks) {
-    const t = k.test, over = !!t.end && n > t.end;
+    const t = k.test, over = testOver(t);
     if (k.date > plusDays(t0, 31)) continue;
-    if (over) { if (!t.n && !t.none && t.day.slice(0, 10) >= plusDays(t0, -7)) card(`Send your MCQ results to ${esc(U.to)}`, `<p>${esc(k.topic)}</p><p>In your Google Form ${HOW}. Send that file.</p>`, ''); continue; }
+    if (over) { if (!t.n && !t.none && (t.end || k.date).slice(0, 10) >= plusDays(t0, -7)) card(`Send your MCQ results to ${esc(U.to)}`, `<p>${esc(k.topic)}</p><p>In your Google Form ${HOW}. Send that file.</p>`, ''); continue; }
     if (k.date < t0 && t.none) continue; if (k.date < plusDays(t0, -7)) continue;
-    card(`Your talk, ${longDay(k.date)}`, `<p>${esc(k.topic)}${k.co ? `<br>Co-chair: ${esc(k.co)}` : ''}</p>${t.none ? '' : `<p>Make ${esc(U.many)} MCQs in your own Google Form${U.form ? '' : ', set as a quiz'}. ${testTime(t)}</p>`}`,
+    card(`Your talk, ${longDay(k.date)}`, `<p>${esc(k.topic)}${k.co ? `<br>Co-chair: ${esc(k.co)}` : ''}</p>${t.none ? '' : `<p>Make ${esc(U.many)} MCQs in your own Google Form${U.form ? '' : ', set as a quiz'}. ${testTime(t)}${t.makers.length > 1 ? ` One set is enough for ${esc(t.by)}.` : ''}</p>`}`,
       t.none ? '' : U.form ? `<a class="main" target="_blank" rel="noopener" href="${esc(U.form)}">Copy the blank form</a>` : btn('Copy the names of all PGs', 'copyNames', {}, 'line'));
   }
+  for (const x of (U.duty && U.duty.exams) || []) card(`${longDay(x.date)}, ${esc(x.title || 'theory exam')}`, `<p>On leave on this day: ${esc(offNames(x.off))}. Please ask whether this is right, and tell the faculty in-charge.</p>`, '');
   if (U.soon && U.soon.from <= plusDays(t0, 10)) card('You are the PG in-charge soon', `<p>${longDay(U.soon.from)} to ${longDay(U.soon.to)}. The page "The class" then opens here.</p>`, '');
   return c.length ? `<ul class="todo cards">${c.join('')}</ul>` : '';
 }
@@ -1071,16 +1103,16 @@ function vCards() {                                                             
 let RES = null;                                                                                            // the chosen file: { id, file, R, ids, keys, late, own, outOf } or { id, error }
 let IN = null;                                                                                             // marks typed by hand: { id, topic, exam, pg, own, n, outOf, v: { pg: text }, raw, check, unread }
 function testInfo(id) {
-  const p = testPlan(sessions(), id, U.R), x = U.D.tests.find(t => t.id === id), v = x ? x.v.filter(y => typeof y === 'number') : [];
-  return p && { ...p, by: p.pg ? PG(p.pg).name : p.host, n: v.length, avg: v.length ? 100 * mean(v) / x.outOf : null, on: (x ? x.on : p.day).slice(0, 10) };
+  const p = testPlan(sessions(), id, U.R), x = p && U.D.tests.find(t => t.id === p.id), v = x ? x.v.filter(y => typeof y === 'number') : [];
+  return p && { ...p, by: p.makers.length ? list(p.makers.map(k => PG(k).name)) : p.host, n: v.length, avg: v.length ? 100 * mean(v) / x.outOf : null, on: p.start.slice(0, 10) };
 }
 const tests = () => kept('tests', () => sessions().flatMap(testIds).map(testInfo));
-const late = t => !t.n && (t.exam ? t.date < today() : t.due && !!t.end && now() > t.end);                   // the test is over and its marks are not in
+const testOver = t => t.end ? now() > t.end : t.date < today(), late = t => !t.n && (t.exam || t.due) && testOver(t);        // late: the test is over and its marks are not in
 const testTime = t => t.start ? `${t.quiz ? 'Held in the class' : 'Test'} on ${longDay(t.start.slice(0, 10))}, ${clock12(t.start.slice(11, 16))} to ${clock12(t.end.slice(11, 16))}.` : 'The day of the test follows with the next schedule.';
 const HOW = 'open Responses, tap the three dots and choose "Download responses"';
 function makerText(t) {
   const hi = t.pg ? `Dear ${t.by}` : t.by ? `Good day, ${t.by}` : 'Good day', on = `"${t.topic}"`, day = t.start ? `${longDay(t.start.slice(0, 10))}, ${clock12(t.start.slice(11, 16))} to ${clock12(t.end.slice(11, 16))}` : '';
-  if (t.end && now() > t.end) return `${hi}. Kindly send me the results of your MCQs on ${on}. In your Google Form ${HOW}. That file is all I need.`;
+  if (testOver(t)) return `${hi}. Kindly send me the results of your MCQs on ${on}. In your Google Form ${HOW}. That file is all I need.`;
   const what = t.quiz ? `Kindly set the quiz ${on} as a Google Form. The PGs answer it in the class on ${day}.` : `Kindly make ${t.pg ? U.many + ' ' : ''}MCQs on ${on}. ${day ? `The PGs answer them on ${day}.` : 'The day of the test follows with the next schedule.'}`;
   const form = U.form ? `Blank form, ready as a quiz and with the names of the PGs. Press "Make a copy", type your questions and tick each correct answer:\n${U.form}` : 'Use a Google Form in your own account. Under Settings turn on "Make this a quiz". Ask for the name of the PG first, and tick each correct answer.';
   return `${hi}. ${what}\n\n${form}\n\nAfter the test ${HOW}, and send me that file.`;
@@ -1092,26 +1124,26 @@ function vTests() {
   const all = tests(), t0 = today(), out = all.filter(late), inn = all.filter(t => t.n).reverse(), next = all.filter(t => !t.n && t.due && !late(t)).slice(0, 6), rest = all.filter(t => !t.n && !late(t) && !t.exam && !next.includes(t) && t.date <= t0).reverse();
   const row = (t, says, label, cls = 'line') => `<li><div><b>${esc(t.topic)}</b><small>${[t.exam ? '' : esc(t.pg || t.quiz ? t.by : t.format), says].filter(Boolean).join('. ')}</small></div>${btn(label, 'res', { id: t.id }, cls)}</li>`, group = (h, a, f) => a.length ? `<h2 class="gap">${h}</h2><ul class="staff">${a.map(f).join('')}</ul>` : '';
   return `<h1>${out.length ? `${count(out.length, 'test is', 'tests are')} without results` : 'MCQ results'}</h1><p class="lead">${out.length ? `The PG in-charge sends the results to ${esc(U.to)}.` : inn.length ? 'All results are in.' : 'No test has been held yet.'}</p>
-  ${group('Not in yet', out, t => row(t, `${t.exam ? 'Written' : 'Test'} on ${shortDay(t.on || t.date)}`, 'Add the marks', 'main'))}
+  ${group('Not in yet', out, t => row(t, `${t.exam ? 'Written on' : 'Class of'} ${shortDay(t.date)}`, 'Add the marks', 'main'))}
   ${group('Coming tests', next, t => row(t, t.on ? `Test on ${shortDay(t.on)}` : 'Day of the test not fixed yet', 'Message for the maker'))}
-  ${group('Results that are in', inn, t => row(t, `${shortDay(t.on)}, ${count(t.n, 'PG')}, average ${Math.round(t.avg)}%`, 'Open'))}
+  ${group('Results that are in', inn, t => row(t, `${t.exam ? '' : 'Class of '}${shortDay(t.date)}, ${count(t.n, 'PG')}, average ${Math.round(t.avg)}%`, 'Open'))}
   ${rest.length ? `<h2 class="gap">Another class with MCQs</h2><p>${pickList('other', '', [['', 'Choose the class'], ...rest.map(t => [t.id, `${shortDay(t.date)}, ${t.topic}`])], 'Class')}</p>` : ''}`;
 }
 /* One test: the message for its maker, and its marks */
 function vTest(id) {
   const t = testInfo(id), back = btn('Back to all tests', 'res', { id: '' }, 'back'); if (!t) return `${back}<h1>This class is no longer in the schedule</h1>`;
-  const X = RES && RES.id === id ? RES : {}, held = t.exam ? t.date <= today() : t.start ? now() >= t.start : false, m = makerText(t);
-  const top = `${back}<h1>${esc(t.topic)}</h1><p class="lead">${esc(t.format)}, ${longDay(t.date)}${t.by ? `, ${esc(t.by)}` : ''}. ${t.exam ? '' : t.n ? `Test on ${longDay(t.on)}.` : testTime(t)}</p>`;
+  const X = RES && RES.id === id ? RES : {}, held = t.date <= today(), early = held && !t.exam && !testOver(t), m = makerText(t);
+  const top = `${back}<h1>${esc(t.topic)}</h1><p class="lead">${esc(t.format)}, ${longDay(t.date)}${t.by ? `, ${esc(t.by)}` : ''}. ${t.exam ? '' : t.n ? 'The marks count on this day.' : testTime(t)}</p>`;
   if (X.R) return top + vResults(t);
   if (t.none) return `${top}<section class="box"><h2>No MCQs on this class</h2><p>Nobody loses anything.</p><div class="acts">${btn('MCQs were held after all', 'setMcq', { id, v: '' }, 'line')}</div></section>`;
   const wrong = X.error ? `<p class="warn" role="alert">${esc(X.error)}</p>` : '', add = t.exam ? `<div class="acts">${btn('Type the marks', 'marksOf', { id }, 'main')}</div>`
     : `<p>Choose the file that the maker has sent: the .zip, .csv or .xlsx of the Google Form.</p>${wrong}<div class="acts">${fileBtn('Choose the results file', 'main')}${btn('Type the marks', 'marksOf', { id }, 'line')}</div><p class="note">The file stays on this phone or computer. Only names and marks are saved.</p>`;
   const ask = `<section class="box"><h2>Message for ${esc(t.by || 'the maker')}</h2><pre>${esc(m)}</pre><div class="acts">${wa(m, 'main')}${btn('Copy', 'copy', { text: m }, 'line')}</div></section>`;
   return `${top}${t.n ? `<section class="box"><h2>The marks of ${count(t.n, 'PG')} are saved</h2><p>Average ${Math.round(t.avg)}%.</p><div class="acts">${btn('Correct single marks', 'marksOf', { id }, 'line')}${t.exam ? '' : fileBtn('Replace with another file', 'line')}</div>${wrong}<p class="acts">${sure('Remove these marks', 'dropTest', { id }, `Saved for the wrong test? The marks of ${count(t.n, 'PG')} are then taken out. Go on?`, 'plain')}</p></section>`
-    : held ? `<section class="box"><h2>Add the marks</h2>${add}</section>${t.exam ? '' : ask}` : t.exam ? '<p>The marks are entered here after the exam.</p>' : ask}
+    : held ? `${early ? ask : ''}<section class="box"><h2>Add the marks</h2>${t.exam ? '' : '<p>They count on the day of the class, also when they are added some days later.</p>'}${add}</section>${t.exam || early ? '' : ask}` : t.exam ? '<p>The marks are entered here after the exam.</p>' : ask}
   ${t.n || t.exam ? '' : `<p class="acts">${sure('No MCQs on this class', 'setMcq', { id, v: 'None' }, 'Nobody is asked for results any more. Go on?', 'plain')}</p>`}`;
 }
-const counted = t => countResults(RES.R, { own: t.pg || RES.own, start: t.start, end: t.end, ids: RES.ids, keys: RES.keys, late: RES.late });
+const counted = t => countResults(RES.R, { own: t.pg ? t.makers : RES.own, start: t.start, end: t.end, ids: RES.ids, keys: RES.keys, late: RES.late });
 const outOfNow = c => c.outOf || +String(RES.outOf).replace(',', '.') || 0;
 const canSave = c => Object.keys(c.got).length > 0 && !c.ask.length && !c.open && outOfNow(c) > 0;
 /* The same marks as in another test: most likely the file of the other talk of that morning. */
@@ -1121,14 +1153,14 @@ function twin(id, got, max) {
 }
 /* Who should have answered, but did not: usually a wrong name was chosen in the form. */
 function silent(t, c) {
-  const on = RES.R.day && RES.R.day >= t.date ? RES.R.day : (t.day || '').slice(0, 10), d = U.D.days[on], own = t.pg || RES.own;
-  const here = p => { const i = U.D.pgs.findIndex(q => q.id === p.id); return d ? d.st[i] === 'P' : !U.away.some(a => a.pg === p.id && a.from <= on && on <= a.to); };
-  return { entered: !!d, on, list: everyone().filter(p => p.id !== own && !(p.id in c.got) && !c.after.includes(p.id) && here(p)) };
+  const own = t.pg ? t.makers : [RES.own], days = [t.date, t.on].filter(Boolean), off = [...U.away, ...(U.went || [])], x = { on: t.day, next: t.next };
+  const gone = p => off.some(a => a.pg === p.id && days.some(d => a.from <= d && d <= a.to)) || excused(U.D, x, U.D.pgs.findIndex(q => q.id === p.id));
+  return { list: everyone().filter(p => !own.includes(p.id) && !(p.id in c.got) && !c.after.includes(p.id) && !gone(p)) };
 }
 function vSilent(t, c) {
   const M = silent(t, c), X = RES, moved = Object.keys(X.moved || {}); if (!M.list.length && !moved.length) return '';
   const all = X.R.rows.map((x, i) => ({ ...x, i, now: X.ids[i] != null ? X.ids[i] : x.id })).filter(x => x.sure && x.now && !(x.i in (X.moved || {}))), many = id => all.filter(x => x.now === id).length > 1, opts = all.sort((a, b) => many(b.now) - many(a.now) || PG(a.now).name.localeCompare(PG(b.now).name) || a.i - b.i);
-  return `<h2 class="gap">${M.list.length ? `No answer from ${count(M.list.length, 'PG')}` : 'Every PG who was expected has answered'}</h2>${M.list.length ? `<p><b>${esc(list(M.list.map(p => p.name)))}</b></p><p>${M.entered ? 'They were present on this day, so they get 0 in this test.' : 'Whoever of them was present on this day gets 0 in this test.'} If one of them did answer but chose a wrong name in the form, put it right here:</p>
+  return `<h2 class="gap">${M.list.length ? `No answer from ${count(M.list.length, 'PG')}` : 'Every PG who was expected has answered'}</h2>${M.list.length ? `<p><b>${esc(list(M.list.map(p => p.name)))}</b></p><p>They were not on leave, duty or DRP, so they get 0 in this test. If one of them did answer but chose a wrong name in the form, put it right here:</p>
   <div class="row"><label class="field">Answer given under the name${pickList('gFrom', '', [['', 'Choose'], ...opts.map(x => [String(x.i), `${PG(x.now).name}${x.v == null ? '' : `, ${x.v}`}${x.t ? `, ${clock12(x.t.slice(11, 16))}` : ''}${many(x.now) ? ' (answered twice)' : ''}`])], 'Answer given under the name')}</label><label class="field">It is the answer of${pickList('gTo', '', [['', 'Choose'], ...M.list.map(p => [p.id, p.name])], 'It is the answer of')}</label>${btn('Change', 'giveTo', {}, 'line')}</div>` : ''}
   ${moved.map(i => `<p>The answer under the name ${esc(PG(X.moved[i]).name)} counts for <b>${esc(PG(X.ids[i]).name)}</b>. ${btn('Undo', 'giveBack', { i }, 'plain')}</p>`).join('')}`;
 }
@@ -1139,17 +1171,25 @@ function vResults(t) {
   ${R.noKey ? `<h2 class="gap">Tap the correct answers</h2><p>The form had no correct answers set, so Google gave no marks. They are counted here once every question has its answer.${R.open ? ` ${count(R.open, 'question')} with typed answers cannot be counted.` : ''}</p>
   <ol class="qs">${R.qs.map((q, i) => { const k = X.keys[q.c], opt = (val, label, j) => `<button type="button" role="radio" aria-checked="${q.c in X.keys && k === val}" id="k${i}-${j}" data-do="key" data-i="${i}" data-j="${j}"><span>${label}</span></button>`; return `<li><h2 id="kh${i}"><span>${i + 1}</span>${esc(q.q)}</h2><div role="radiogroup" aria-labelledby="kh${i}">${q.o.map((o, j) => opt(o, esc(o), j)).join('')}${opt('', 'Nobody was right', 'x')}${opt(null, 'This is not a question', 'n')}</div></li>`; }).join('')}</ol>` : ''}
   ${unsure.length ? `<h2 class="gap">Please check ${count(unsure.length, 'name')}</h2><p>${unsure.length > 1 ? 'These names were' : 'This name was'} not written as in the list.</p><ul class="staff">${unsure.map(x => `<li><div><b>${esc(x.line || 'No name was given')}</b>${x.v == null ? '' : `<small>Mark: ${x.v}</small>`}</div>${pickList('id-' + x.i, X.ids[x.i] == null ? '?' : X.ids[x.i], [['?', 'Choose the PG'], ['', 'Nobody of the list'], ...everyone().map(p => [p.id, p.name])], `PG for ${esc(x.line || 'this line')}`)}</li>`).join('')}</ul>` : ''}
-  ${c.after.length ? `<p>${X.late ? `The late answers of ${who(c.after)} are counted.` : `Left out, because the answers came after the time: ${who(c.after)}.`} ${btn(X.late ? 'Leave them out' : 'Count them too', 'lateToo', {}, 'plain')}</p>` : ''}
+  ${c.after.length ? `<p>${X.late ? `Answered after the time, and counted as well: ${who(c.after)}.` : `Left out, because the answers came after the time: ${who(c.after)}.`} ${btn(X.late ? 'Leave them out' : 'Count them too', 'lateToo', {}, 'plain')}</p>` : ''}
   ${c.twice.length ? `<p class="note">Answered more than once, the first answer counts: ${who(c.twice)}.</p>` : ''}${c.self ? '<p class="note">The answers of the PG who made the questions are not counted.</p>' : ''}
   ${R.noKey || c.outOf ? '' : `<label class="field small">Highest possible mark<input id="resmax" inputmode="numeric" maxlength="4" value="${esc(X.outOf)}"></label>`}
   ${t.pg ? '' : ownPick('own', X.own)}${v.length && !c.open ? vSilent(t, c) : ''}
   <div class="bar2"><p id="todo">${canSave(c) ? `<b>${v.length}</b><span>marks</span>` : `<span>Still needed: ${list(todo) || 'marks'}</span>`}</p><div class="acts">${btn('Another file', 'res', { id: t.id }, 'line')}${canSave(c) && (miss || same) ? sure('Save the marks', 'saveRes', {}, `${same ? 'These marks are already saved for another test.' : `${count(miss, 'PG has', 'PGs have')} no answer.`} Save all the same?`, 'main') : btn('Save the marks', 'saveRes', {}, 'main', !canSave(c))}</div></div>`;
 }
 
+/* Final years without a mark in the theory exam. Whoever is on the leave list of that day is taken as on leave. */
+function blankFinals() {
+  const day = testInfo(IN.id).date, l = everyone().filter(p => p.year === 'Final' && !String(IN.v[p.id] == null ? '' : IN.v[p.id]).trim());
+  for (const p of l) if (!IN.gone[p.id] && [...U.away, ...(U.went || [])].some(a => a.pg === p.id && a.from <= day && day <= a.to)) IN.gone[p.id] = 'L';
+  return l;
+}
+const vGone = () => { const l = blankFinals(); return !l.length ? '' : `<section class="box" id="gone"><h2>${count(l.length, 'final year has', 'final years have')} no mark. Absent or on leave?</h2><p>Absent counts as 0. Leave counts for nothing.</p><ul class="staff">${l.map(p => `<li>${chip(p.team)}<div><b>${esc(p.name)}</b></div><div class="seg" role="group" aria-label="${esc(p.name)}">${[['A', 'Absent'], ['L', 'On leave']].map(([v, t]) => `<button type="button" data-do="gone" data-pg="${p.id}" data-v="${v}" aria-pressed="${IN.gone[p.id] === v}">${t}</button>`).join('')}</div></li>`).join('')}</ul></section>`; };
+
 /* ---------- marks typed by hand: without a results file, or of the theory exam ---------- */
 function vMarksIn() {
   const back = btn('Back', 'marksOf', { id: '' }, 'back'), I = IN; if (!I || I.id !== S.marksOf) return `${back}<h1>Opening the marks</h1><p class="lead">One moment.</p>`;
-  const all = everyone().filter(p => p.id !== I.pg), n = Object.values(I.v).filter(x => x !== '').length;
+  const all = everyone().filter(p => !I.makers.includes(p.id)), n = Object.values(I.v).filter(x => x !== '').length;
   return `${back}<h1>${I.exam ? 'Marks of the theory exam' : 'Marks of the MCQ test'}</h1><p class="lead">${esc(I.topic)}</p>
   <label class="field small">Marks out of<input id="outof" inputmode="numeric" maxlength="4" value="${esc(I.outOf)}"></label>
   <label class="field">Paste names and marks, one PG on each line<textarea id="rawm" rows="5" placeholder="Name 15&#10;Name 12">${esc(I.raw)}</textarea></label>
@@ -1158,7 +1198,8 @@ function vMarksIn() {
   ${I.unread.length ? `<p class="warn">Not read: ${esc(I.unread.join('; '))}</p>` : ''}
   ${I.exam || I.pg ? '' : ownPick('ownm', I.own)}
   ${BATCHES.map(y => `<h2 class="gap">${yearOf(y)}${I.exam && y !== 'Final' ? ', only if written' : ''}</h2><div class="marksin">${all.filter(p => p.year === y).map(p => `<label>${chip(p.team)}<span>${esc(p.name)}</span><input id="v${p.id}" data-pg="${p.id}" inputmode="decimal" maxlength="6" value="${esc(I.v[p.id] == null ? '' : I.v[p.id])}"></label>`).join('')}</div>`).join('')}
-  <p class="note">${I.exam ? 'Type A for a final year who was absent without leave. Leave the box empty for approved leave.' : 'Leave the box empty for a PG who did not answer.'}</p>
+  <p class="note">${I.exam ? 'Leave the box empty for a final year who did not write it. The page then asks whether this PG was absent or on leave.' : 'Leave the box empty for a PG who did not answer. Whoever answered gets the marks, also on leave or DRP.'}</p>
+  ${I.exam && I.asked ? vGone() : ''}
   <div class="bar2"><p><b id="inn">${n}</b><span>marks entered</span></p>${I.twin ? `<div class="acts"><p class="warn" role="alert">${esc(I.twin.says)}</p>${btn('Save all the same', 'saveM', {}, 'main')}</div>` : btn('Save the marks', 'saveM', {}, 'main')}</div>`;
 }
 
@@ -1179,7 +1220,9 @@ function needs() {
   const L = [], t = today(), n = now(), add = (a, b, x) => L.push([a, b || '', x || '']), past = sessions().filter(s => s.date <= t && !fixed(s.date));
   if (U.problems.length) add(count(U.problems.length, 'entry in the sheet needs a look', 'entries in the sheet need a look'), U.problems.slice(0, 6).map(esc).join('<br>') + (U.problems.length > 6 ? `<br>The others are listed in the tab Start here.` : ''));
   const fresh = U.staff.filter(p => p.isNew).sort(byName), given = id => Object.values(U.D.marks).flat().filter(m => m.by === id).length;
-  if (fresh.length) add(`${count(fresh.length, 'new name', 'new names')} on the common link`, 'These names have just chosen a PIN. If you are not sure that it was this person, ask, and reset the PIN if it was somebody else.', `<ul class="staff">${fresh.map(p => `<li><div><b>${esc(p.name)}</b><small>${given(p.id) ? `${count(given(p.id), 'talk')} marked` : 'No marks yet'}</small></div>${btn('It is right', 'okPin', { id: p.id }, 'line')}${sure('Reset the PIN', 'resetPin', { id: p.id }, 'A new PIN then has to be chosen. Go on?', 'plain')}</li>`).join('')}</ul>${fresh.length > 1 ? `<div class="acts">${btn('All of them are right', 'okPin', { id: fresh.map(p => p.id).join(',') }, 'main')}</div>` : ''}`);
+  for (const x of dutyGaps()) { const o = subFor(x); add(`${esc(PG(x.pg).name)} is the PG in-charge, but on leave on ${shortDay(x.from)}${x.to === x.from ? '' : ` to ${shortDay(x.to)}`}`, `${count(x.n, 'class', 'classes')}. Another first year can enter ${x.n > 1 ? 'them' : 'it'}. The turn of ${esc(PG(x.pg).name)} stays as it is.`, `<div class="acts">${o ? btn(`Take ${esc(o.name)}`, 'setSub', { from: x.from, to: x.to, pg: o.id }, 'main') : ''}${btn(o ? 'Choose another' : 'Choose a PG', 'sub', { v: 'weeks' }, 'line')}</div>`); }
+  for (const x of sessions().filter(s => s.kind === 'exam' && s.date >= t && s.date <= plusDays(t, EXAM_AHEAD))) { const l = U.away.filter(a => a.from <= x.date && x.date <= a.to && PG(a.pg).year === 'Final'); if (l.length) add(`${longDay(x.date)}, ${esc(x.title || 'theory exam')}: ${count(l.length, 'final year is', 'final years are')} on leave`, `${esc(offNames(l))}. Please check whether ${l.length > 1 ? 'they are' : 'this PG is'} really on leave, and whether the exam should be earlier or later. The PG in-charge sees this too.`, `<div class="acts">${btn('Open the leave list', 'sub', { v: 'away' }, 'line')}</div>`); }
+  if (fresh.length) add(`${count(fresh.length, 'new name', 'new names')} on a common link`, 'These names have just chosen a PIN. If you are not sure that it was this person, ask, and reset the PIN if it was somebody else.', `<ul class="staff">${fresh.map(p => `<li><div><b>${esc(p.name)}</b><small>${given(p.id) ? `${count(given(p.id), 'talk')} marked` : 'No marks yet'}</small></div>${btn('It is right', 'okPin', { id: p.id }, 'line')}${sure('Reset the PIN', 'resetPin', { id: p.id }, 'A new PIN then has to be chosen. Go on?', 'plain')}</li>`).join('')}</ul>${fresh.length > 1 ? `<div class="acts">${btn('All of them are right', 'okPin', { id: fresh.map(p => p.id).join(',') }, 'main')}</div>` : ''}`);
   for (const x of kept('drift', () => drift(U.D, U.R))) {
     const line = o => order(o).map(k => `${TEAMS[k].name} ${o[k]}`).join(', '), same = TK.every(k => x.was[k] === x.now[k]), M = monthName(x.id);
     add(`${M} has changed since it was confirmed`, `Something was entered or corrected later. ${same ? `The points stay the same (${line(x.now)}), but a prize or the list of full attendance changes.` : `Confirmed: ${line(x.was)}.<br>With the later entries: ${line(x.now)}.`}`, `<div class="acts">${btn(`Confirm ${M} again`, 'confirm', { id: x.id, force: 1, again: 1 }, 'main')}${sure('Leave it as it was', 'keepMonth', { id: x.id }, `${M} then stays as confirmed. Go on?`)}</div>`);
@@ -1188,19 +1231,20 @@ function needs() {
   if (notClosed.length > 6) add(`${count(notClosed.length - 6, 'earlier class is', 'earlier classes are')} not closed either`, `${esc(list(notClosed.slice(0, -6).map(s => shortDay(s.date))))}. Tap the day in the calendar below. There is no time limit for the faculty in-charge.`);
   for (const s of notClosed.slice(-6)) {
     const d = dayOf(s), who = dutyOn(s.date), text = who && !d.state ? forgot(s, PG(who).name) : '';
-    add(`${longDay(s.date)}: ${d.state ? 'filled in, but not closed' : 'nothing is entered yet'}`, `${esc(classTitle(s))}. PG in-charge: ${who ? esc(PG(who).name) : 'nobody yet'}.${d.state && !ready({ ...s, ...d }) ? ' The marks of the four teams are missing.' : ''}${s.date < t ? ' Only the faculty in-charge can enter it now.' : ''}`, `<div class="acts">${text ? wa(text, 'main').replace('Send in WhatsApp', 'Send a reminder') : ''}${btn('Open this class', 'openClass', { id: s.id }, 'line')}</div>`);
+    add(`${longDay(s.date)}: ${d.state ? 'filled in, but not closed' : 'nothing is entered yet'}`, `${esc(classTitle(s))}. PG in-charge: ${who ? esc(PG(who).name) : 'nobody yet'}.${d.state && !ready({ ...s, ...d }) ? ' The team marks are missing.' : ''}${s.date < t ? ' Only the faculty in-charge can enter it now.' : ''}`, `<div class="acts">${text ? wa(text, 'main').replace('Send in WhatsApp', 'Send a reminder') : ''}${btn('Open this class', 'openClass', { id: s.id }, 'line')}</div>`);
   }
-  for (const s of past.filter(s => isClass(s) && byItself(dayOf(s)))) { const d = dayOf(s), st = [...d.st], here = st.filter(c => c === 'P').length, out = U.D.pgs.filter((p, i) => st[i] === 'A').map(p => p.name); add(`${longDay(s.date)}: closed by itself at 11:55 PM`, `${esc(d.by.replace(/^Closed by itself, e/, 'E'))}, who did not close it. Present: ${here} of ${here + out.length}.${out.length ? ` Absent: ${esc(list(out))}.` : ''}${d.score ? ` ${order(d.score).map(x => `${TEAMS[x].name} ${d.score[x]}`).join(', ')}.` : ''}`, `<div class="acts">${btn('It is right', 'okDay', { id: s.id }, 'main')}${btn('Open this class', 'openClass', { id: s.id }, 'line')}</div>`); }
+  for (const s of past.filter(s => isClass(s) && byItself(dayOf(s)))) { const d = dayOf(s), st = [...d.st], here = st.filter(c => c === 'P').length, out = U.D.pgs.filter((p, i) => st[i] === 'A').map(p => p.name); add(`${longDay(s.date)}: closed by itself at 11:55 PM`, `${esc(d.by.replace(/^Closed by itself, e/, 'E'))}, who did not close it. Present: ${here} of ${here + out.length}.${out.length ? ` Absent: ${esc(list(out))}.` : ''}${d.score ? ` ${scores(d)}.` : ''}`, `<div class="acts">${btn('It is right', 'okDay', { id: s.id }, 'main')}${btn('Open this class', 'openClass', { id: s.id }, 'line')}</div>`); }
   const tl = past.flatMap(s => (s.talks || []).map(x => ({ ...x, s })));
-  for (const x of tl.filter(x => awaited(x).length && t <= openTill(x, U.R) && (x.date < t || n.slice(11, 16) >= '09:00'))) { const w = awaited(x).map(staffName); add(`${shortDay(x.date)}: marks awaited from ${esc(list(w))}`, `${esc(x.topic)}, ${esc(PG(x.pg).name)}. Open until ${shortDay(openTill(x, U.R))}.`, `<div class="acts">${btn('Copy a reminder', 'copy', { text: reminder(x, w) }, 'line')}${btn('Enter marks given on paper', 'forStaff', { id: x.id, by: awaited(x)[0] }, 'line')}</div>`); }
+  for (const x of tl.filter(x => awaited(x).length && t <= openTill(x, U.R) && (x.date < t || n.slice(11, 16) >= '09:00'))) { const w = awaited(x); add(`${shortDay(x.date)}: marks awaited from ${esc(list(w.map(staffName)))}`, `${esc(x.topic)}, ${esc(PG(x.pg).name)}. Open until ${shortDay(openTill(x, U.R))}.`, `<div class="acts">${btn('Copy a reminder', 'copy', { text: reminder(x, w) }, 'line')}${btn('Enter marks given on paper', 'forStaff', { id: x.id, by: awaited(x)[0] }, 'line')}</div>`); }
   const thin = tl.filter(x => t > openTill(x, U.R) && (U.given[x.id] || []).length < Math.min(U.R.markers, facultyOf(x).length));
   if (thin.length) add(`${count(thin.length, 'talk was', 'talks were')} marked by fewer than ${U.R.markers} people`, `The days for marking are over. ${count(U.R.markers, 'marker')} are needed for the best seminar prize.`, `<div class="hands">${thin.map(x => btn(`<b>${esc(PG(x.pg).name)}</b> ${shortDay(x.date)}, ${count((U.given[x.id] || []).length, 'marker')}: open for 3 more days`, 'moreDays', { id: x.id }, 'line')).join('')}</div>`);
-  const out = tests().filter(x => late(x) && !fixed(x.date) && (x.exam || n > `${x.day.slice(0, 10)} 14:00:00`));
+  const out = tests().filter(x => late(x) && !fixed(x.date) && (x.exam || !x.end || n > `${x.end.slice(0, 10)} 14:00:00`));
   if (out.length) add(`MCQ results of ${count(out.length, 'class', 'classes')} are missing`, `The PG in-charge sends them to ${esc(U.to)}.`, `<div class="hands">${out.slice(-6).map(x => btn(`<b>${esc(x.by || x.topic)}</b> ${x.by ? esc(x.topic) : shortDay(x.date)}`, 'res', { id: x.id }, 'line')).join('')}</div>`);
   const free = terms().find(x => !x.pg && x.from <= plusDays(t, 10)), one = free && nextFor(free);
   const then = free && stopgap(free);
   if (then) add(`${esc(PG(then.pg).name)} begins as PG in-charge on ${longDay(then.from)}`, 'Until then you can enter the absentees yourself. Tap the day in the calendar.', btn('Choose a PG for these days', 'sub', { v: 'weeks' }, 'line'));
   else if (free) add(`No PG in-charge from ${longDay(free.from)}`, `One first year keeps attendance and team marks for 15 days.${one ? '' : ' No first year is in the tab PGs of the sheet yet.'}`, `<div class="acts">${one ? btn(`Take ${esc(one.name)}`, 'setDuty', { from: free.from, to: free.to, pg: one.id }, 'main') : ''}${btn(one ? 'Choose another' : 'Choose a PG', 'sub', { v: 'weeks' }, 'line')}</div>`);
+  for (const r of rounds(U.D).filter(r => !r.full && r.date < plusDays(t, -7) && !fixed(r.date))) add(`${esc(r.label)}: ${list(TK.filter(k => !r.on[k]).map(k => TEAMS[k].name))} had no turn yet`, `${list(TK.filter(k => r.on[k]).map(k => `${TEAMS[k].name} ${r.score[k]}`))}. These marks count once all four teams have had their turn.`);
   const P = people(t.slice(0, 7)), lowA = p => p.expected >= 5 && p.part.attend < U.R.lowAttend, lowT = p => p.tests.filter(x => !x.out).length >= 5 && p.part.tests < U.R.lowTests, low = P.filter(p => lowA(p) || lowT(p)).sort((a, b) => a.total - b.total);
   if (low.length) add(`${count(low.length, 'PG')} may need help`, 'Attendance below 75% or tests below 50% this month. Only the faculty in-charge see this list.', `<div class="hands">${low.map(p => btn(`<b>${esc(p.name)}</b> ${[lowA(p) ? `attendance ${Math.round(p.part.attend)}%` : '', lowT(p) ? `tests ${Math.round(p.part.tests)}%` : ''].filter(Boolean).join(', ')}`, 'openPg', { id: p.id }, 'line')).join('')}</div>`);
   for (const m of months().filter(m => !fixed(m + '-01') && !trial(m))) { const c = sessions().filter(s => s.date.slice(0, 7) === m && isClass(s)), e = c.length && plusDays(c[c.length - 1].date, U.R.markDays); if (c.length && e < t && c.some(s => dayOf(s).state === 'closed')) add(`${monthName(m)} can be confirmed`, 'All classes are over and the days for marking are past.', btn(`See the results of ${monthName(m)}`, 'openMonth', { id: m }, 'line')); }
@@ -1228,7 +1272,7 @@ function vDayInfo(s) {
   const talk = t => { const m = U.D.marks[t.id] || [], p = PG(t.pg); if (S.edit === t.id) return vEditTalk(t);
     return `<div class="pm"><b>${esc(t.topic)}</b><span>${esc(p.name)}. ${m.length ? esc(m.map(x => `${staffName(x.by)} ${talkTotal(x.items)}`).join(', ')) + '.' : t.date > today() ? `${esc(list(facultyOf(t).map(staffName)))}.` : 'No marks yet.'}${mcqSays(t.id)}</span><div class="acts">${t.date <= today() ? btn('Marks', 'openTalk', { id: t.id }, 'plain') : ''}${btn('Change', 'edit', { id: t.id }, 'plain')}${btn('MCQs', 'res', { id: t.id }, 'plain')}</div></div>`; }, m1 = testIds(s).find(x => /[mx]$/.test(x)), one = m1 && testInfo(m1);
   return `<div class="one">${s.talks ? s.talks.map(talk).join('') : ''}${s.talks && s.kind === 'talk' ? '' : `<div class="pm"><b>${esc(s.format)}</b><span>${esc(s.title)}${s.host ? `. ${esc(s.host)}` : ''}.${one ? mcqSays(m1) : ''}</span>${one && (one.due || one.n || one.exam) ? `<div class="acts">${btn(one.exam ? 'Marks' : 'MCQs', 'res', { id: m1 }, 'plain')}</div>` : ''}</div>`}
-  ${d.score ? `<p>${order(d.score).map(t => `${TEAMS[t].name} ${d.score[t] == null ? 'no mark' : d.score[t]}`).join(', ')}</p>` : ''}<p>${st ? `Present: ${here} of ${exp}. ` : ''}${SAY[k]}.${off && st ? ' What was entered does not count.' : ''}</p>
+  ${d.score ? `<p>${scores(d)}</p>` : ''}<p>${st ? `Present: ${here} of ${exp}. ` : ''}${SAY[k]}.${off && st ? ' What was entered does not count.' : ''}</p>
   <div class="acts">${isClass(s) ? btn('Open this class', 'openClass', { id: s.id }, 'line') : ''}${isClass(s) ? sure('No class on this day', 'setClass', { id: s.id, off: 1 }, d.state ? 'What was entered for this day then does not count. Take the class out?' : 'Take this class out?', 'plain') : off ? btn('The class is held', 'setClass', { id: s.id, off: '' }, 'line') : ''}</div></div>`;
 }
 const pickPg = (id, now, label) => `<select id="${id}" aria-label="${label || 'PG'}"><option value="">Choose</option>${BATCHES.map(y => `<optgroup label="${yearOf(y)}">${everyone().filter(p => p.year === y).map(p => `<option value="${p.id}"${p.id === now ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</optgroup>`).join('')}</select>`;
@@ -1241,14 +1285,14 @@ function vClash(t, pg) {
 }
 function vEditTalk(t) {
   const till = openTill(t, U.R), over = today() > till;
-  return `<div class="box edit"><label class="field">Topic<input id="eTopic" value="${esc(t.topic)}" maxlength="200"></label><label class="field">PG${pickPg('ePg', t.pg, 'Presenter')}</label><div id="eWarn" role="status">${vClash(t, t.pg)}</div><label class="field">Chair${pickStaff('eChair', t.chair, 'Chair')}</label><label class="field">Co-chair${pickStaff('eCo', t.co, 'Co-chair')}</label>
+  return `<div class="box edit"><label class="field">Topic<input id="eTopic" value="${esc(t.topic)}" maxlength="200"></label><label class="field">PG${pickPg('ePg', t.pg, 'Presenter')}</label><div id="eWarn" role="status">${vClash(t, t.pg)}</div><label class="field">Chair${pickStaff('eChair', t.chair, 'Chair')}</label><label class="field">Co-chair${pickStaff('eCo', t.co, 'Co-chair')}</label>${t.more ? `<p class="note">Also in the sheet: ${esc(list(t.more.map(staffName)))}. Another choice here takes the place of all names in that box.</p>` : ''}
   <div class="acts">${btn('Save the change', 'saveTalk', { id: t.id }, 'main')}${btn('Leave it', 'edit', { id: '' }, 'line')}${over ? btn('Open the marks for 3 more days', 'moreDays', { id: t.id }, 'plain') : ''}</div></div>`;
 }
 
 /* ---------- people and their links ---------- */
 let WHO = null, LOG = null;
-const ROLES = { head: 'Faculty in-charge', prof: 'Professor', sr: 'SR' };
-const inviteAll = l => `Good day. This page is for marking the PG talks. The first time, please choose your name and a four-digit PIN. After that, each talk takes five taps. All professors and SRs can mark.\n${l}\nPlease do not send this link to the PGs.`;
+const JOBS = ['Professor', 'SR', 'Fellow', 'Physicist', 'Faculty in-charge'];
+const inviteAll = (l, sr) => `Good day. This page is for marking the PG talks. The first time, please choose your name and a four-digit PIN. After that, each talk takes five taps. All ${sr ? 'SRs and fellows' : 'professors'} can mark.\n${l}\nPlease do not send this link to the PGs.`;
 const inviteStaff = p => `Good day, ${p.name}. This is your private link to the PG academic scores. ${p.role === 'head' ? 'You are one of the faculty in-charge, so it opens everything: the classes, all marks, the MCQ results and the links. The first time, please choose a four-digit PIN' : `It opens the talks that wait for your marks${p.role === 'sr' ? '' : ' and the records of the PGs'}`}.\n${p.link}\nPlease do not forward it.`;
 const invitePg = p => `Dear ${p.name}, this is your private link to the PG academic scores: your own record and the class board.\n${p.link}\nPlease do not forward it.`;
 const inviteBoard = l => `PG academic scores, class board: ${l}`;
@@ -1263,17 +1307,17 @@ const rowLinks = (p, text) => p.link ? `<div class="acts">${btn('Copy', 'copy', 
 const noPeople = () => !WHO ? loading : `<p class="warn">${esc(WHO.error)}</p>${btn('Try again', 'again', {}, 'main')}`;
 function vStaff() {
   if (!WHO || WHO.error) return noPeople();
-  const all = WHO.all, n = WHO.staff.filter(p => p.on).length;
-  return `${notReady()}<section class="box first"><h2>One link for all professors and SRs</h2><p>Send it once to their WhatsApp group. The first time, each one chooses their name and a four-digit PIN, and can then mark every talk. The PG records and the marks of others stay closed.</p>${all ? `<div class="acts">${btn('Copy the message', 'copy', { text: inviteAll(all) }, 'main')}${wa(inviteAll(all), 'line')}${sure('New link', 'newLink', { id: 'all staff' }, 'The old link then stops for everyone. Go on?')}</div>` : ''}</section>
+  const n = WHO.staff.filter(p => p.on).length, many = (h, l, id, sr) => `<section class="box first"><h2>${h}</h2><p>${count(WHO.staff.filter(p => p.on && (p.role === 'sr') === !!sr).length, 'name')} to choose from.</p>${l ? `<div class="acts">${btn('Copy the message', 'copy', { text: inviteAll(l, sr) }, 'main')}${wa(inviteAll(l, sr), 'line')}${sure('New link', 'newLink', { id }, 'The old link then stops for all of them. Go on?')}</div>` : ''}</section>`;
+  return `${notReady()}<p>Two links, each for a WhatsApp group. The first time, everyone chooses their name and a four-digit PIN, and can then mark every talk. The PG records and the marks of others stay closed.</p><div class="twolinks">${many('Link for professors', WHO.all, 'all staff')}${many('Link for SRs and fellows', WHO.allSr, 'all seniors', 1)}</div>
   <h2 class="gap">${count(n, 'person', 'people')} can mark</h2><p>A personal link is only needed by a professor who also wants to follow the PG records.</p>
   <div class="tools"><div class="pickers"><input id="qs" type="search" placeholder="Find a name" aria-label="Find a name" value="${esc(S.qs)}" autocomplete="off"></div></div><div id="srow">${vStaffRows()}</div>
-  <h2 class="gap">Add a person</h2><div class="row"><label class="field">Name<input id="newName" maxlength="60" placeholder="Dr. "></label><label class="field">Role${pickList('newRole', 'prof', [['prof', ROLES.prof], ['sr', ROLES.sr], ['head', ROLES.head]], 'Role')}</label>${btn('Add', 'addStaff', {}, 'main')}</div>
+  <h2 class="gap">Add a person</h2><div class="row"><label class="field">Name<input id="newName" maxlength="60" placeholder="Dr. "></label><label class="field">Role${pickList('newRole', 'Professor', JOBS.map(j => [j, j]), 'Role')}</label>${btn('Add', 'addStaff', {}, 'main')}</div>
   <h2 class="gap">Class board</h2><p>One common link for the class computer and the PG group. It shows only the team table and the prizes.</p>${WHO.board ? `<div class="acts">${btn('Copy', 'copy', { text: inviteBoard(WHO.board) }, 'line')}<a class="line" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(inviteBoard(WHO.board))}">WhatsApp</a>${sure('New link', 'newLink', { id: 'board' }, 'The old link then stops. Go on?')}</div>` : ''}`;
 }
 function vStaffRows() {
   const can = { head: 'Sees and corrects everything', prof: 'Marks every talk, sees all PG records', sr: 'Marks every talk, sees only their own marks' }, l = found(WHO.staff, S.qs); if (!l.length) return '<p class="lead">This name is not in the list. It can be added below.</p>';
-  return `<ul class="staff">${l.map(p => `<li class="${p.on ? '' : 'off'}"><div><b>${esc(p.name)}</b><small>${p.job || ROLES[p.role]}. ${!p.on ? 'Taken out' : p.seen ? `Last opened ${when(p.seen)}` : 'Not opened yet'}${p.on && p.pin ? '. PIN chosen' : ''}</small></div>${p.on ? btn(S.more === p.id ? 'Less' : 'More', 'more', { id: S.more === p.id ? '' : p.id }, 'plain') : btn('Let this person mark again', 'newLink', { id: p.id, yes: 1 }, 'line')}
-  ${S.more === p.id && p.on ? `<div class="more">${p.id === U.me.id ? '' : `<label class="field">Role${pickList('role-' + p.id, p.role, Object.entries(ROLES), 'Role')}</label>`}<p class="note">Personal link: ${can[p.role].charAt(0).toLowerCase() + can[p.role].slice(1)}.</p>${p.link ? `<div class="acts">${btn('Copy the personal link', 'copy', { text: inviteStaff(p) }, 'line')}${wa(inviteStaff(p), 'line')}${btn('Print as a slip', 'slips', { id: p.id }, 'line')}</div>` : ''}<div class="acts">${p.pin ? sure('Reset the PIN', 'resetPin', { id: p.id }, 'A new PIN can then be chosen. Go on?') : ''}${sure('New personal link', 'newLink', { id: p.id }, 'The old personal link then stops. Go on?')}${p.id === U.me.id ? '' : sure('Take out', 'stopLink', { id: p.id }, `Take ${esc(p.name)} out?`)}</div></div>` : ''}</li>`).join('')}</ul>`;
+  return `<ul class="staff">${l.map(p => `<li class="${p.on ? '' : 'off'}"><div><b>${esc(p.name)}</b><small>${p.job}. ${!p.on ? 'Taken out' : p.seen ? `Last opened ${when(p.seen)}` : 'Not opened yet'}${p.on && p.pin ? '. PIN chosen' : ''}</small></div>${p.on ? btn(S.more === p.id ? 'Less' : 'More', 'more', { id: S.more === p.id ? '' : p.id }, 'plain') : btn('Let this person mark again', 'newLink', { id: p.id, yes: 1 }, 'line')}
+  ${S.more === p.id && p.on ? `<div class="more">${p.id === U.me.id ? '' : `<label class="field">Role${pickList('role-' + p.id, p.job, JOBS.map(j => [j, j]), 'Role')}</label>`}<p class="note">Personal link: ${can[p.role].charAt(0).toLowerCase() + can[p.role].slice(1)}.</p>${p.link ? `<div class="acts">${btn('Copy the personal link', 'copy', { text: inviteStaff(p) }, 'line')}${wa(inviteStaff(p), 'line')}${btn('Print as a slip', 'slips', { id: p.id }, 'line')}</div>` : ''}<div class="acts">${p.pin ? sure('Reset the PIN', 'resetPin', { id: p.id }, 'A new PIN can then be chosen. Go on?') : ''}${sure('New personal link', 'newLink', { id: p.id }, 'The old personal link then stops. Go on?')}${p.id === U.me.id ? '' : sure('Take out', 'stopLink', { id: p.id }, `Take ${esc(p.name)} out?`)}</div></div>` : ''}</li>`).join('')}</ul>`;
 }
 function vPgLinks() {
   if (!WHO || WHO.error) return noPeople();
@@ -1298,6 +1342,13 @@ function terms() {
   }
   return list;
 }
+/* Class days on which the PG in-charge is on leave, in the next ten days: [{ pg, from, to, n }] */
+function dutyGaps() {
+  const t = today(), out = []; let x = null;
+  for (const s of sessions().filter(s => isClass(s) && s.date >= t && s.date <= plusDays(t, 10) && dayOf(s).state !== 'closed')) { const pg = dutyOn(s.date), off = pg && U.away.some(a => a.pg === pg && a.from <= s.date && s.date <= a.to); if (!off) x = null; else if (x && x.pg === pg && s.date === x.to) continue; else if (x && x.pg === pg) { x.to = s.date; x.n++; } else out.push(x = { pg, from: s.date, to: s.date, n: 1 }); }
+  return out;
+}
+const subFor = x => { const at = firsts(), done = pg => U.duty.filter(d => d.pg === pg).length, l = U.D.pgs.filter(p => at[p.id] && p.id !== x.pg && !daysOff(p.id, x)).sort((a, b) => done(a.id) - done(b.id) || at[a.id] - at[b.id]); return l[0] || null; };
 /* A gap of a few classes before the next PG in-charge begins: nobody is proposed for it. */
 const stopgap = x => sessions().filter(s => isClass(s) && s.date >= x.from && s.date <= x.to).length <= 3 && wholeTurns().find(d => d.from > x.to && d.from <= plusDays(x.to, 4)) || null;
 const nextFor = x => { const at = firsts(), l = U.D.pgs.filter(p => at[p.id]).map(p => [turns(p.id), daysOff(p.id, x), at[p.id], p]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]); return l.length ? l[0][3] : null; };
@@ -1351,7 +1402,7 @@ function paperSlips(a) {                                                        
 }
 
 /* ---------- drawing ---------- */
-const FRESH = () => ({ tab: '', talk: '', pg: '', span: '', month: '', team: '', year: '', q: '', qp: '', day: '', cal: '', calm: '', closing: '', sure: '', sub: 'staff', more: '', edit: '', res: '', marksOf: '', qn: '', qs: '', pin1: '', pin2: '', told: '', minus: '', extra: '', wait: null, draft: box.get('drafts') || {} });
+const FRESH = () => ({ tab: '', talk: '', pg: '', span: '', month: '', team: '', year: '', q: '', qp: '', day: '', cal: '', calm: '', closing: '', sure: '', sub: 'staff', more: '', edit: '', res: '', marksOf: '', qn: '', qs: '', pin1: '', pin2: '', told: '', minus: '', extra: '', only: '', wait: null, draft: box.get('drafts') || {} });
 let S = FRESH(), LIVE = null, last = '';
 const sure = (label, act, data, q, cls = 'line') => { const key = act + JSON.stringify(data); return S.sure === key ? `<span class="sure"><b>${q}</b><span>${btn('Yes', act, { ...data, yes: 1 }, 'main')}${btn('No', 'sure', { key: '' }, 'line')}</span></span>` : btn(label, 'sure', { key }, cls); };
 function tabs() {
@@ -1363,7 +1414,7 @@ function draw() {
   if (!U) return;
   const T = tabs(), ok = v => T.some(x => x[0] === v) || (v === 'class' && isHead()); if (!ok(S.tab)) { S.tab = firstTab(T); S.auto = 1; }
   const f = document.activeElement, fid = f && f.id, sel = f && 'selectionStart' in f && f.type !== 'date' ? [f.selectionStart, f.selectionEnd] : null, strip0 = $('#days'), sl = strip0 ? strip0.scrollLeft : null;
-  $('#me').textContent = U.me.role === 'board' ? '' : U.me.name;
+  $('#me').textContent = U.me.role === 'board' ? '' : U.me.name; $('#out').hidden = !DESK || ['names', 'pin', 'board'].includes(U.me.role);
   $('#tabs').hidden = T.length < 2;
   $('#tabs').innerHTML = T.map(([v, l]) => `<button type="button" data-do="tab" data-v="${v}" aria-pressed="${v === S.tab || (v === 'overview' && S.tab === 'class')}">${l}</button>`).join('');
   $('#page').innerHTML = VIEW[S.tab](); glue($('#page'));
@@ -1387,14 +1438,14 @@ function needData() {
   if (S.tab === 'people' && ['staff', 'pgs', 'weeks'].includes(S.sub) && !WHO) need('people', async () => { try { WHO = await ask('people'); } catch (e) { WHO = { error: e.message }; } });
   if (S.tab === 'people' && S.sub === 'log' && !LOG) need('log', async () => { try { LOG = await ask('history'); } catch (e) { say(e.message, 1); LOG = []; } });
   if (S.tab === 'tests' && S.marksOf && (!IN || IN.id !== S.marksOf)) { const id = S.marksOf; need('marks', async () => {
-    try { const t = testInfo(id), m = await ask('marksOf', id), v = m ? Object.entries(m.v) : []; IN = { id, exam: t.exam, topic: t.exam ? `${t.topic}, ${longDay(t.date)}` : t.topic, pg: t.pg, own: (v.find(x => x[1] === 'Q') || [''])[0], outOf: m ? m.outOf : '', v: Object.fromEntries(v.filter(x => x[1] !== 'Q').map(([k, y]) => [k, String(y)])), raw: '', check: [], unread: [] }; } catch (e) { say(e.message, 1); S.marksOf = ''; } }); }
+    try { const t = testInfo(id), m = await ask('marksOf', id), v = m ? Object.entries(m.v) : []; IN = { id, exam: t.exam, topic: t.exam ? `${t.topic}, ${longDay(t.date)}` : t.topic, pg: t.pg, makers: t.makers, own: (v.find(x => x[1] === 'Q') || [''])[0], outOf: m ? m.outOf : '', gone: Object.fromEntries(v.filter(x => x[1] === 'L')), v: Object.fromEntries(v.filter(x => !['Q', 'L'].includes(x[1])).map(([k, y]) => [k, String(y)])), raw: '', check: [], unread: [] }; } catch (e) { say(e.message, 1); S.marksOf = ''; } }); }
 }
 async function loadDay(id) {                                                                                 // taps made while it loads stay
   const was = DAYS[id] && DAYS[id].st ? JSON.stringify(pack(DAYS[id])) : '';
   try { const d = await ask('day', id), mine = DAYS[id], q = waiting(id); if (q) fill(d, q); else if (was && mine && JSON.stringify(pack(mine)) !== was) fill(d, mine); DAYS[id] = d; keepDay(d); }
   catch (e) { DAYS[id] = DAYS[id] && DAYS[id].st ? DAYS[id] : { id, error: e.message }; }
 }
-const fill = (d, x) => Object.assign(d, { st: { ...x.st }, how: x.how, score: x.score, at: x.base === undefined ? x.at : x.base });      // the service still sees on which state the taps were made
+const fill = (d, x) => Object.assign(d, { st: { ...x.st }, how: x.how, score: x.score, only: x.only || '', at: x.base === undefined ? x.at : x.base });      // the service still sees on which state the taps were made
 const waiting = id => { const q = Q.find(x => x.id === 'day ' + id && ours(x)); return q && q.a[1]; };
 const keepDay = d => box.set('day', { k: LINK.key, d });                                                     // the class of the day opens at once, also without internet
 const dayKept = id => { const c = box.get('day'); if (!c || c.k !== LINK.key || c.d.id !== id) return null; const q = waiting(id); return q ? fill(c.d, q) : c.d; };
@@ -1414,7 +1465,7 @@ async function askClose(leaving) {
   const box0 = $('#ask'); if (!U || box0.open || doing.now || document.hidden || (!leaving && (Date.now() < LATER || busyHere() || S.closing || Date.now() - TAPPED < 60000))) return;
   const s = unclosed(leaving); if (!s) return; if (!DAYS[s.id] || !DAYS[s.id].st) { await loadDay(s.id); if (!DAYS[s.id].st || DAYS[s.id].state === 'closed' || DAYS[s.id].shut || box0.open) return; }
   const d = DAYS[s.id], r = roll(d), ok = ready(d);
-  box0.innerHTML = `<h2 id="askh">${ok ? 'Save and close the class of today?' : 'The marks of the teams are missing'}</h2><p>${esc(classTitle(d))}. ${r.here} of ${r.exp} present.${r.out.length ? ` Absent: ${names(r.out)}.` : ' Nobody is marked absent.'}${ok && d.score ? ` ${order(d.score).map(t => `${TEAMS[t].name} ${d.score[t]}`).join(', ')}.` : ''}</p><p>${ok ? 'The class is over, but the day is not closed yet.' : 'The class is over. The day can be closed once the marks of all four teams are typed.'}</p><div class="acts">${ok ? btn('Yes, save and close', 'askYes', { id: d.id }, 'main') : btn('Type the marks', 'askOpen', { id: d.id }, 'main')}${btn('Not yet', 'askNo', {}, 'line')}</div>`;
+  box0.innerHTML = `<h2 id="askh">${ok ? 'Save and close the class of today?' : 'The marks of the teams are missing'}</h2><p>${esc(classTitle(d))}. ${r.here} of ${r.exp} present.${r.out.length ? ` Absent: ${names(r.out)}.` : ' Nobody is marked absent.'}${ok && d.score ? ` ${scores(d)}.` : ''}</p><p>${ok ? 'The class is over, but the day is not closed yet.' : 'The class is over. The day can be closed once they are typed.'}</p><div class="acts">${ok ? btn('Yes, save and close', 'askYes', { id: d.id }, 'main') : btn('Type the marks', 'askOpen', { id: d.id }, 'main')}${btn('Not yet', 'askNo', {}, 'line')}</div>`;
   glue(box0); box0.showModal();
 }
 const askDone = () => { LATER = Date.now() + 20 * 60000; const b = $('#ask'); if (b.open) b.close(); };
@@ -1434,8 +1485,9 @@ const keepLast = () => box.set('last', { key: LINK.key, u: U });
 AFTER.saveDay = (r, a) => { const d = DAYS[a[0]]; if (r.clash) { const by = r.day.by; DAYS[a[0]] = r.day; say(`${by || 'Somebody else'} changed this class in the meantime. The newer entries are shown.`, 1); draw(); } else if (d) { d.at = r.at; keepDay(d); } };
 for (const k of ['mark', 'saveDay']) REFUSED[k] = a => { if (k === 'saveDay') delete DAYS[a[0]]; refresh(); };
 const classDay = () => DAYS[S.day];
-const pack = d => ({ st: d.st, how: d.how, score: d.score, what: d.what || '', base: d.at });
-function changed(d, wait) { S.closing = ''; send('day ' + d.id, 'saveDay', [d.id, JSON.parse(JSON.stringify(pack(d)))], wait == null ? 900 : wait); }
+const pack = d => ({ st: d.st, how: d.how, score: d.score, only: d.only || '', what: d.what || '', base: d.at });
+function changed(d, wait) { S.closing = ''; if (d.state === 'closed') return;                                 // team marks added to a closed day are sent with their own button
+  send('day ' + d.id, 'saveDay', [d.id, JSON.parse(JSON.stringify(pack(d)))], wait == null ? 900 : wait); }
 /* What was tapped has reached the service before something else is changed there. */
 async function arrived(id) { clearTimeout(timer); tries = 0; flush(); for (let i = 0; i < 100 && waitingFor(id); i++) await pause(150); if (waitingFor(id)) throw new Refused('No connection. Please check the internet and try again.', 'net'); }
 async function settle(id) { const drop = () => { Q = Q.filter(x => x.out || x.id !== id || !ours(x)); box.set('queue', Q); }; drop(); for (let i = 0; i < 400 && sending && waitingFor(id); i++) await pause(150); drop(); }
@@ -1447,23 +1499,31 @@ function setItem(i, v) {
 function teamInput(t, text) {
   const d = classDay(), m = /^\s*([-\u2212\u2013])?\s*(\d{1,4}(?:[.,]\d*)?)\s*$/.exec(text), n = m ? (m[1] ? -1 : 1) * Math.round(parseFloat(m[2].replace(',', '.')) * 10) / 10 : null, odd = !m && /\d/.test(text);
   d.how = 'marks'; d.score = d.score || { A: null, B: null, C: null, D: null }; d.score[t] = n; if (TK.every(k => d.score[k] == null)) d.score = null;
-  const sc = d.score || {}, all = TK.every(k => sc[k] != null), pts = all ? placePoints(sc, U.R) : null;
-  for (const k of TK) $('#p' + k).textContent = pts ? count(pts[k], 'point') : k === t && odd ? 'Only one number, such as 40' : '\u00a0'; $('#m' + t).toggleAttribute('aria-invalid', odd);
-  changed(d); $('#end').innerHTML = vEnd(d);
+  const sc = d.score || {}, all = !d.only && TK.every(k => sc[k] != null), pts = all ? placePoints(sc, U.R) : null;
+  for (const k of TK) if ($('#p' + k)) $('#p' + k).textContent = pts ? count(pts[k], 'point') : k === t && odd ? 'Only one number, such as 40' : '\u00a0'; $('#m' + t).toggleAttribute('aria-invalid', odd);
+  if (d.state === 'closed') { $('#lateb').disabled = !d.score || !ready(d); return; } changed(d); $('#end').innerHTML = vEnd(d);
 }
 async function doing(b, f) {                                                                                // a step that needs the answer of the service: the button waits with it
   if (doing.now) return; doing.now = 1; const label = b && b.isConnected ? b.innerHTML : ''; if (label) { b.disabled = true; b.innerHTML = 'One moment'; }
   try { await f(); } catch (e) { if (!(e instanceof Refused)) console.error(e); say(e instanceof Refused ? e.message : 'Something went wrong. Please try again.', 1); if (label && b.isConnected) { b.disabled = false; b.innerHTML = label; } if (e.code === 'gone') refresh(); } finally { doing.now = 0; }
 }
-function whoAmI(l) {                                                                                         // the one link of all professors and SRs: the chosen name is kept with the link on this phone
-  LINK = l; box.set('link', l); box.set('last', null); box.set('drafts', null); S = FRESH(); U = null; stale();
-  $('#tabs').hidden = true; $('#me').textContent = ''; $('#page').innerHTML = '<h1>Opening</h1><p class="lead">One moment.</p>'; window.scrollTo(0, 0); refresh();
+function whoAmI(l) {                                                                                         // a link that many people share: the chosen name is kept with the link on this phone
+  LINK = l; box.set('link', l); box.set('last', null); WHO = LOG = RES = IN = null; for (const k of Object.keys(DAYS)) delete DAYS[k]; box.set('drafts', null); S = FRESH(); U = null; stale();
+  $('#tabs').hidden = $('#out').hidden = true; $('#me').textContent = ''; $('#page').innerHTML = '<h1>Opening</h1><p class="lead">One moment.</p>'; window.scrollTo(0, 0); refresh();
+}
+/* On a computer: the next person finds nothing of this one. What was tapped is sent first. */
+async function logOut() {
+  if (Q.some(ours)) { tries = 0; flush(); for (let i = 0; i < 30 && Q.some(ours); i++) await pause(150); }
+  const own = U.me.common || isHead(), left = Q.some(ours) ? 'You are logged out. One entry could not be sent yet, it is sent when this page is open and the internet is back.' : 'You are logged out';
+  if (own) { whoAmI({ key: LINK.key.split('~')[0], app: LINK.app }); say(left); return; }
+  LINK = { key: '', app: LINK.app }; box.set('link', null); S = FRESH(); U = null; stale(); for (const k of Object.keys(DAYS)) delete DAYS[k]; try { history.replaceState(null, '', location.pathname); } catch (e) { /* the page inside Google */ }
+  $('#tabs').hidden = $('#out').hidden = true; $('#me').textContent = $('#home').innerHTML = ''; $('#page').innerHTML = '<h1>You are logged out</h1><p class="lead">To come back, open your own link again.</p>';
 }
 const reload = async t => { await refresh(1); WHO = LOG = null; draw(); if (t) say(t); };
 const duty = async (from, to, pg) => { U.duty = (await ask('setDuty', from, to, pg)).duty; go(); say(`${PG(pg).name} is the PG in-charge from ${shortDay(from)}`); };
 const ACT = {
   again() { WHO = LOG = null; refresh(); }, reload() { delete DAYS[S.day]; draw(); },
-  iam(d) { whoAmI({ key: LINK.key.split('~')[0] + '~' + d.id, app: LINK.app }); }, notMe() { whoAmI({ key: LINK.key.split('~')[0], app: LINK.app }); },
+  iam(d) { whoAmI({ key: LINK.key.split('~')[0] + '~' + d.id, app: LINK.app }); }, notMe() { whoAmI({ key: LINK.key.split('~')[0], app: LINK.app }); }, logout(d, b) { doing(b, logOut); },
   async pin(d, b) {
     const base = LINK.key.split('~').slice(0, U.me.own ? 1 : 2).join('~'), has = U.me.has, clear = () => { S.pin1 = S.pin2 = ''; draw(); const f = $('#pin1'); if (f) f.focus(); };
     if (!/^\d{4}$/.test(S.pin1)) { say('The PIN has four digits.', 1); return; } if (!has && S.pin1 !== S.pin2) { say('The two PINs are not the same. Please type them again.', 1); clear(); return; }
@@ -1490,9 +1550,12 @@ const ACT = {
   // the class
   day(d) { Object.assign(S, { day: d.id, closing: '', told: '' }); go(); }, openClass(d) { delete DAYS[d.id]; Object.assign(S, { told: '', tab: 'class', day: d.id, closing: '' }); go(); },
   att(d) { const c = classDay(), s = c.st[d.id]; if ((c.off || []).includes(d.id)) { if (s) delete c.st[d.id]; else c.st[d.id] = 'L'; } else if (!s) c.st[d.id] = 'A'; else if (s === 'A') c.st[d.id] = 'L'; else delete c.st[d.id]; changed(c, 1500); draw(); },
-  how(d) { const c = classDay(); Object.assign(c, { how: d.v, score: d.v === 'form' ? c.form : null }); changed(c); draw(); },
+  how(d) { const c = classDay(); Object.assign(c, { how: d.v, only: '', score: d.v === 'form' ? c.form : null }); changed(c); draw(); },
   extra() { S.extra = S.day; draw(); const i = $('#mA'); if (i) { i.focus(); i.scrollIntoView({ block: 'center' }); } },
-  noExtra() { const c = classDay(), had = c.score; S.extra = ''; Object.assign(c, { score: null, what: '', how: c.kind }); if (had) changed(c); draw(); },
+  onlyAsk() { S.only = S.only === S.day ? '' : S.day; draw(); },
+  only(d) { const c = classDay(), v = d.t && c.score ? c.score[d.t] : null; S.only = ''; if (c.only && !d.t) c.score = null; c.only = d.t; if (d.t) c.score = v == null ? null : Object.fromEntries(TK.map(t => [t, t === d.t ? v : null])); c.how = 'marks'; changed(c); draw(); const i = $('#m' + (d.t || 'A')); if (i) i.focus(); },
+  async saveLate(d, b) { const c = classDay(); await doing(b, async () => { const r = await ask('saveDay', c.id, pack(c)); S.extra = ''; if (r.clash) { DAYS[c.id] = r.day; say('This class was changed in the meantime. The newer entries are shown.', 1); draw(); return; } delete DAYS[c.id]; await reload('The team marks are added'); }); },
+  noExtra() { const c = classDay(), had = c.score; S.extra = S.only = ''; Object.assign(c, { score: null, what: '', only: '', how: c.kind }); if (had) changed(c); draw(); },
   minus() { S.minus = S.day; draw(); const i = $('#mA'); if (i) i.focus(); },
   close0() { S.closing = ''; draw(); },
   async close(d, b) {
@@ -1504,21 +1567,23 @@ const ACT = {
   // MCQ results
   res(d) { Object.assign(S, { tab: 'tests', res: d.id, marksOf: '' }); RES = null; go(); }, marksOf(d) { S.marksOf = d.id; IN = null; go(); },
   key(d) { const q = RES.R.qs[d.i]; RES.keys[q.c] = d.j === 'x' ? '' : d.j === 'n' ? null : q.o[+d.j]; draw(); }, lateToo() { RES.late = !RES.late; draw(); },
-  async saveRes(d, b) { await doing(b, async () => { const c = counted(testInfo(RES.id)), r = await ask('saveTest', RES.id, outOfNow(c), c.got, { own: RES.own, day: RES.R.day }); RES = null; S.res = ''; await reload(`Marks of ${count(r.n, 'PG')} saved`); window.scrollTo(0, 0); }); },
+  async saveRes(d, b) { await doing(b, async () => { const c = counted(testInfo(RES.id)), r = await ask('saveTest', RES.id, outOfNow(c), c.got, { own: RES.own }); RES = null; S.res = ''; await reload(`Marks of ${count(r.n, 'PG')} saved`); window.scrollTo(0, 0); }); },
   giveTo() { const i = $('#gFrom').value, to = $('#gTo').value; if (i === '' || !to) { say('Choose both names.', 1); return; } (RES.moved = RES.moved || {})[i] = RES.ids[i] != null ? RES.ids[i] : RES.R.rows[i].id; RES.ids[i] = to; go(); },
   giveBack(d) { delete RES.ids[d.i]; delete RES.moved[d.i]; go(); },
   async dropTest(d, b) { await doing(b, async () => { await ask('dropTest', d.id); IN = null; await reload('The marks are removed'); window.scrollTo(0, 0); }); },
   async okPin(d, b) { await doing(b, async () => { const l = d.id.split(','); await ask('okPin', l); await reload(l.length > 1 ? `${l.length} names are confirmed` : `${staffName(l[0])} is confirmed`); }); },
   async okDay(d, b) { await doing(b, async () => { await ask('okDay', d.id); delete DAYS[d.id]; await reload('Checked'); }); },
-  async setSub(d, b) { await doing(b, async () => { const from = $('#sFrom').value, to = $('#sTo').value || from, pg = $('#sPg').value; if (!pg) throw new Refused('Choose the substitute.'); U.duty = (await ask('setSub', from, to, pg)).duty; S.more = ''; go(); say(`${PG(pg).name} is the substitute`); }); },
+  async setSub(d, b) { await doing(b, async () => { const from = d.pg ? d.from : $('#sFrom').value, to = d.pg ? d.to : $('#sTo').value || from, pg = d.pg || $('#sPg').value; if (!pg) throw new Refused('Choose the substitute.'); U.duty = (await ask('setSub', from, to, pg)).duty; S.more = ''; go(); say(`${PG(pg).name} is the substitute`); }); },
   async dropSub(d, b) { await doing(b, async () => { U.duty = (await ask('dropSub', d.from, d.to)).duty; go(); say('The substitute is taken out'); }); },
   async setMcq(d, b) { await doing(b, async () => { await ask('setMcq', d.id, d.v ? 1 : 0); S.res = d.v ? '' : d.id; await reload(d.v ? 'No MCQs on this class' : 'Results are expected again'); }); },
   copyNames() { ACT.copy({ text: everyone().map(p => p.name).join('\n'), said: 'Names copied. Paste them as the choices of the first question.' }); },
-  readM() { const raw = $('#rawm').value, r = readMarks(raw, Object.values(pgsById()).filter(p => p.id !== IN.pg)); if (!Object.keys(r.got).length && !r.check.length) { say('No names and marks were read.', 1); return; } for (const [k, v] of Object.entries(r.got)) IN.v[k] = String(v); Object.assign(IN, { raw, check: r.check, unread: r.unread, outOf: r.outOf || IN.outOf }); go(); say(`${count(Object.keys(r.got).length, 'mark')} read`); },
+  readM() { const raw = $('#rawm').value, r = readMarks(raw, Object.values(pgsById()).filter(p => !IN.makers.includes(p.id))); if (!Object.keys(r.got).length && !r.check.length) { say('No names and marks were read.', 1); return; } for (const [k, v] of Object.entries(r.got)) IN.v[k] = String(v); Object.assign(IN, { raw, check: r.check, unread: r.unread, outOf: r.outOf || IN.outOf }); go(); say(`${count(Object.keys(r.got).length, 'mark')} read`); },
+  gone(d) { IN.gone[d.pg] = d.v; draw(); },
   takeM() { IN.check.forEach((c, i) => { const id = $('#ck' + i).value; if (id) IN.v[id] = String(c.v); }); IN.check = []; go(); },
   async saveM(d, b) { await doing(b, async () => {
-    const v = {}, max = +IN.outOf; if (!(max > 0)) throw new Refused('Enter what the test was out of.');
-    for (const [k, x] of Object.entries(IN.v)) { const s = String(x).trim(); if (!s) continue; const n = /^a/i.test(s) ? 'A' : parseFloat(s.replace(',', '.')); if (n !== 'A' && !(n >= 0 && n <= max)) throw new Refused(`${PG(k).name}: the mark must be between 0 and ${max}.`); if (n === 'A' && !IN.exam) continue; v[k] = n; }
+    IN.gone = IN.gone || {}; const v = {}, max = +IN.outOf; if (!(max > 0)) throw new Refused('Enter what the test was out of.');
+    for (const [k, x] of Object.entries(IN.v)) { const s = String(x).trim(); if (!s) continue; const n = /^a/i.test(s) ? 'A' : /^l/i.test(s) && IN.exam ? 'L' : parseFloat(s.replace(',', '.')); if (typeof n === 'number' && !(n >= 0 && n <= max)) throw new Refused(`${PG(k).name}: the mark must be between 0 and ${max}.`); if (n === 'A' && !IN.exam) continue; v[k] = n; }
+    if (IN.exam) { const l = blankFinals(); if (l.some(p => !IN.gone[p.id])) { IN.asked = 1; setTimeout(() => { draw(); const q = $('#gone'); if (q) q.scrollIntoView({ block: 'center' }); }); throw new Refused('Absent or on leave? Please choose for each name.'); } for (const p of l) v[p.id] = IN.gone[p.id]; }
     const x = twin(IN.id, v, max); if (x && (!IN.twin || IN.twin.id !== x.id)) { IN.twin = x; setTimeout(draw); return; }
     const r = await ask('saveTest', IN.id, max, v, { own: IN.own }); IN = null; S.marksOf = S.res = ''; await reload(`Marks of ${count(r.n, 'PG')} saved`); window.scrollTo(0, 0); }); },
   // faculty in-charge
@@ -1531,7 +1596,7 @@ const ACT = {
   async keepMonth(d, b) { await doing(b, async () => { const x = drift(U.D, U.R).find(y => y.id === d.id); if (x) await ask('keepMonth', d.id, x.sig); await reload(`${monthName(d.id)} stays as it was confirmed`); }); },
   async unconfirm(d, b) { await doing(b, async () => { await ask('unconfirm', d.id); await reload(`${monthName(d.id)} is open again`); }); },
   async newYear(d, b) { await doing(b, async () => { await ask('newYear', U.year); S = FRESH(); for (const k of Object.keys(DAYS)) delete DAYS[k]; await reload('The new year has begun'); }); },
-  async newLink(d, b) { await doing(b, async () => { await ask('newLink', d.id); WHO = null; S.more = ['board', 'all staff'].includes(d.id) ? '' : d.id; if (d.id === 'all staff') await refresh(1); go(); say('The new link is ready to send'); }); },
+  async newLink(d, b) { await doing(b, async () => { await ask('newLink', d.id); WHO = null; S.more = ['board', 'all staff', 'all seniors'].includes(d.id) ? '' : d.id; if (/^all /.test(d.id)) await refresh(1); go(); say('The new link is ready to send'); }); },
   async resetPin(d, b) { await doing(b, async () => { await ask('resetPin', d.id); await reload('The PIN is reset. A new one can be chosen now.'); }); },
   async stopLink(d, b) { await doing(b, async () => { await ask('setStaff', d.id, { on: false }); WHO = null; await reload('This person can no longer mark'); }); },
   async addStaff(d, b) { const n = $('#newName').value.trim(); await doing(b, async () => { await ask('addStaff', n, $('#newRole').value); await reload(`${n} is added`); }); },
@@ -1573,7 +1638,7 @@ async function takeFile(f) {
   try {
     if (f.size > 2e7) unfit('This file is too large to be a results file.');
     const R = readResults(tablesOf(new Uint8Array(await f.arrayBuffer())), Object.values(pgsById()), (t.start || t.date).slice(0, 10)), ids = {}; R.rows.forEach((x, i) => { if (!x.sure && x.id) ids[i] = x.id; });
-    RES = { id, file: f.name, R, ids, keys: {}, late: false, own: '', outOf: '' };
+    RES = { id, file: f.name, R, ids, keys: {}, late: true, own: '', outOf: '' };
   } catch (e) { if (!e.plain) console.error(e); RES = { id, error: e.plain ? e.message : 'The file could not be read. Ask for it once more.' }; }
   if (S.res === id) go();
 }
@@ -1602,14 +1667,16 @@ function overlay(t0) {                                                          
   for (const x of RECENT) if (x.at > t0 - 4000 && ours(x)) putMark(x.id, x.m, 1);
 }
 async function start(hash) {
-  const fresh = readLink(hash), old = box.get('link'), same = fresh && old && String(old.key).split('~')[0] === fresh.key; LINK = same ? { ...old, app: fresh.app || old.app } : fresh || (old && old.key ? old : null);      // the common link opened once more: the name stays
+  for (const k of DESK ? ['last', 'day', 'drafts'] : []) box.set(k, null);
+  const fresh = readLink(hash), kept0 = box.get('link'), old = !DESK || !kept0 || kept0.pin ? kept0 : String(kept0.key).includes('~') ? { ...kept0, key: noPass(kept0.key) } : null, same = fresh && old && String(old.key).split('~')[0] === fresh.key; LINK = same ? { ...old, app: fresh.app || old.app } : fresh || (old && old.key ? old : null);      // the common link opened once more: the name stays
   if (!LINK || (!LINK.app && !SERVICE && !inGoogle())) { $('#tabs').hidden = true; $('#page').innerHTML = '<h1>Please open your own link</h1><p class="lead">Each person has a private link. If you do not have it, ask the faculty in-charge.</p>'; return; }
-  if (fresh) { if (old && old.key !== LINK.key) { S = { ...FRESH(), draft: {} }; box.set('drafts', null); U = null; } box.set('link', LINK); }
+  if (fresh) { if (old && old.key !== LINK.key) { S = { ...FRESH(), draft: {} }; box.set('drafts', null); U = null; } if (!DESK) box.set('link', LINK); }
   Q.forEach(x => { delete x.out; });
   const c = box.get('last'); if (c && c.key === LINK.key && c.u) { U = c.u; overlay(Date.now()); stale(); draw(); $('#net').textContent = 'Opening the newest entries'; } else $('#page').innerHTML = '<h1>Opening</h1><p class="lead">One moment.</p>';
   await refresh(1); setTimeout(askClose, 1500);
 }
 if (inGoogle()) google.script.url.getLocation(l => start('#' + (l.hash || ''))); else { start(location.hash); window.addEventListener('hashchange', () => { if (readLink(location.hash)) start(location.hash); }); }
+if (DESK) window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });                 // the button Back does not bring an open page back
 setInterval(tick, 1000);
 })();
 </script>
